@@ -44,6 +44,7 @@ Options:
 	update := flags.Bool("update", false, "bring pages already imported up to the backup, and add the ratings, attachments and forum posts they are missing")
 	yes := flags.Bool("yes", false, "with -update, go ahead without asking")
 	dataDir := flags.String("data-dir", "", "state directory holding archive/ and receiving the attachments; defaults to the directory holding the executable")
+	sidecar := flags.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary the imported pages are indexed with; without it the linked-in ftml is used")
 	loose, err := parseMixed(flags, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -110,7 +111,7 @@ Options:
 		}
 		files = set.For(current.Slug).Store
 	}
-	return importArchive(ctx, conn, current, found, *from, importSteps{backfill: *backfill, update: *update, yes: *yes}, archive.Options{
+	err = importArchive(ctx, conn, current, found, *from, importSteps{backfill: *backfill, update: *update, yes: *yes}, archive.Options{
 		Tags:            !*noTags,
 		Votes:           !*noVotes,
 		Files:           files,
@@ -120,6 +121,13 @@ Options:
 			return loc.T("user-deleted-wikidot", "id", id)
 		},
 	})
+	if err != nil {
+		return err
+	}
+	if err := reindexEach(ctx, conn, p, *sidecar, []*db.Site{current}); err != nil {
+		return fmt.Errorf("the imported pages are not indexed yet, run pwikit reindex -site %s: %w", current.Slug, err)
+	}
+	return nil
 }
 
 type importSteps struct {
@@ -161,7 +169,6 @@ func importArchive(ctx context.Context, conn *db.DB, current *db.Site, found *ar
 	if err != nil {
 		return err
 	}
-	fmt.Printf("run `pwikit reindex -site %s` to make the imported pages searchable and record their links\n", current.Slug)
 	if steps.update {
 		done, err := archive.ApplyUpdate(ctx, conn, current.ID, found, from, opts)
 		fmt.Printf("updated %d pages with %d revisions, added %d ratings, %d attachments, "+

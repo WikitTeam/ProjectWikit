@@ -53,11 +53,15 @@ func reindex(args []string) error {
 	if err != nil {
 		return err
 	}
+	return reindexEach(ctx, conn, p, *sidecar, sites)
+}
+
+func reindexEach(ctx context.Context, conn *db.DB, p *paths.Paths, sidecar string, sites []*db.Site) error {
 	bundle, err := i18n.Load(p.Locales())
 	if err != nil {
 		return err
 	}
-	engine, closeEngine, err := newRenderer(*sidecar)
+	engine, closeEngine, err := newRenderer(sidecar)
 	if err != nil {
 		return err
 	}

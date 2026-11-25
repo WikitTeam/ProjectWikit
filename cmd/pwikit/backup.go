@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/backup"
+	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/paths"
 	"github.com/WikitTeam/ProjectWikit/internal/storage"
 )
@@ -45,6 +46,7 @@ Options:
   -domain          the domain an imported site gets here, when one site is imported
   -media-domain    the files domain an imported site gets here, when one site is imported
   -staging         an empty database to unpack the backup into while importing
+  -sidecar         the ftml sidecar import indexes the new pages with; defaults to the linked-in ftml
 `)
 		return errors.New("unknown backup subcommand")
 	}
@@ -64,6 +66,7 @@ Options:
 	staging := fs.String("staging", "", "an empty database to unpack the backup into while importing")
 	dataDir := fs.String("data-dir", "", "state directory; defaults to the directory holding the executable")
 	database := fs.String("database", os.Getenv(envDatabase), "PostgreSQL connection string")
+	sidecar := fs.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary; without it the linked-in ftml is used")
 	loose, err := parseMixed(fs, args[1:])
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -114,7 +117,7 @@ Options:
 				only = append(only, s)
 			}
 		}
-		return importBackup(loose[0], dsn, files, p.Backups(), *noSafety, backup.ImportOptions{
+		return importBackup(loose[0], dsn, files, p, *sidecar, *noSafety, backup.ImportOptions{
 			Staging: *staging, Sites: only, Slug: *newSlug, Domain: *newDomain, MediaDomain: *newMedia,
 		})
 	}
@@ -283,9 +286,9 @@ func size(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGT"[exp])
 }
 
-func importBackup(name, dsn string, files *storage.Set, backups string, noSafety bool, opts backup.ImportOptions) error {
+func importBackup(name, dsn string, files *storage.Set, p *paths.Paths, sidecar string, noSafety bool, opts backup.ImportOptions) error {
 	if !noSafety {
-		safety := filepath.Join(backups, "before-import-"+backup.DefaultName(time.Now(), ""))
+		safety := filepath.Join(p.Backups(), "before-import-"+backup.DefaultName(time.Now(), ""))
 		fmt.Println("backing up the current state first")
 		result, err := backup.Create(context.Background(), backup.CreateOptions{
 			DSN: dsn, Storage: files, Output: safety, Report: progress,
@@ -301,9 +304,31 @@ func importBackup(name, dsn string, files *storage.Set, backups string, noSafety
 		fmt.Printf("imported %s as %s: %d rows, %d new accounts, %d joined to accounts already here, %d files\n",
 			s.From, s.Slug, s.Rows, s.NewAccounts, s.SameAccounts, s.Files)
 	}
+	if len(result.Sites) == 0 {
+		return err
+	}
+	if indexErr := reindexImported(dsn, p, sidecar, result.Sites); indexErr != nil {
+		return errors.Join(err, fmt.Errorf("the imported sites are not indexed yet, run pwikit reindex for each: %w", indexErr))
+	}
+	return err
+}
+
+// An imported site's index and links were worked out where it came from, under
+// the slug and domain it had there, so they are rebuilt here.
+func reindexImported(dsn string, p *paths.Paths, sidecar string, imported []backup.ImportedSite) error {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, dsn)
 	if err != nil {
 		return err
 	}
-	fmt.Println("run pwikit reindex -all, then start pwikit")
-	return nil
+	defer conn.Close()
+	sites := make([]*db.Site, 0, len(imported))
+	for _, s := range imported {
+		current, err := conn.SiteBySlug(ctx, s.Slug)
+		if err != nil {
+			return err
+		}
+		sites = append(sites, current)
+	}
+	return reindexEach(ctx, conn, p, sidecar, sites)
 }
