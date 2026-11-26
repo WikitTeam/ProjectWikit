@@ -104,6 +104,13 @@ async function doFetch(url: string, props?: WRequestInit): Promise<Response> {
   // do XMLHTTPRequest but pretend it's a fetch
   const xhr = new XMLHttpRequest()
   return new Promise<Response>((resolve, reject) => {
+    const signal = props.signal
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+    xhr.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
     xhr.open(props.method || 'GET', url)
     const headers = props.headers || {}
     Object.getOwnPropertyNames(headers).forEach(k => {

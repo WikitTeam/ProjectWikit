@@ -122,6 +122,8 @@
   "articles.files.total-size-label": "总大小:",
   "articles.files.upload": "上传",
   "articles.files.upload-all": "上传全部",
+  "articles.files.upload-cancel": "取消",
+  "articles.files.upload-remove": "移除",
   "articles.files.upload-failed": "文件上传失败",
   "articles.files.upload-name": "上传后的文件名",
   "articles.files.upload-name-empty": "请填写文件名。",

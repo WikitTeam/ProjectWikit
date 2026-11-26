@@ -18,6 +18,7 @@ interface UploadFileRecord {
   progress: number
   uploading: boolean
   error: string | null
+  controller?: AbortController
 }
 
 interface State {
@@ -148,8 +149,11 @@ const Styles = styled.div<{ loading?: boolean }>`
             flex-basis: 20%;
             padding: 0 4px;
           }
-          .w-upload-btn {
+          .w-upload-actions {
             margin-left: auto;
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
           }
         }
         .w-upload-progress {
@@ -275,17 +279,37 @@ class ArticleFiles extends Component<Props, State> {
     this.setState({ uploadFiles: this.state.uploadFiles })
   }
 
+  removeUpload(file: UploadFileRecord) {
+    this.setState({ uploadFiles: this.state.uploadFiles.filter(x => x.file !== file.file) })
+  }
+
+  onRemoveUpload = (e: React.UIEvent, file: UploadFileRecord) => {
+    e.preventDefault()
+    e.stopPropagation()
+    file.controller?.abort()
+    this.removeUpload(file)
+  }
+
   async doUpload(file: UploadFileRecord) {
     const { pageId } = this.props
+    const controller = new AbortController()
+    file.controller = controller
     try {
-      await uploadFile(pageId, file.file, file.name, (_, total, loaded) => {
-        this.updateFile(file, { progress: loaded / total })
-      })
+      await uploadFile(
+        pageId,
+        file.file,
+        file.name,
+        (_, total, loaded) => {
+          this.updateFile(file, { progress: loaded / total })
+        },
+        controller.signal,
+      )
       // 文件上传成功
       const uploadFiles = this.state.uploadFiles.filter(x => x.file !== file.file)
       this.setState({ uploadFiles })
       this.loadFiles()
     } catch (e) {
+      if (controller.signal.aborted) return
       const error = e.error || t('articles.files.upload-failed')
       this.updateFile(file, { error, uploading: false })
       showErrorModal(error)
@@ -366,11 +390,16 @@ class ArticleFiles extends Component<Props, State> {
                       )}
                       <span className="w-upload-type">{file.file.type}</span>
                       <span className="w-upload-size">{this.formatSize(file.file.size)}</span>
-                      {!file.uploading ? (
-                        <a href="#" className="button w-upload-btn" onClick={e => this.onUploadFile(e, file)}>
-                          {t('articles.files.upload')}
+                      <span className="w-upload-actions">
+                        {!file.uploading ? (
+                          <a href="#" className="button" onClick={e => this.onUploadFile(e, file)}>
+                            {t('articles.files.upload')}
+                          </a>
+                        ) : null}
+                        <a href="#" className="button" onClick={e => this.onRemoveUpload(e, file)}>
+                          {file.uploading ? t('articles.files.upload-cancel') : t('articles.files.upload-remove')}
                         </a>
-                      ) : null}
+                      </span>
                     </div>
                     {file.uploading ? (
                       <>

@@ -122,6 +122,8 @@
   "articles.files.total-size-label": "Total size:",
   "articles.files.upload": "Upload",
   "articles.files.upload-all": "Upload all",
+  "articles.files.upload-cancel": "Cancel",
+  "articles.files.upload-remove": "Remove",
   "articles.files.upload-failed": "Couldn't upload the file",
   "articles.files.upload-name": "Name after upload",
   "articles.files.upload-name-empty": "Enter a file name.",

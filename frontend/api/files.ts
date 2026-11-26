@@ -26,11 +26,18 @@ export async function fetchArticleFiles(pageId: string): Promise<ArticleFiles> {
   return await wFetch<ArticleFiles>(`/pw-api/articles/${pageId}/files`)
 }
 
-export async function uploadFile(pageId: string, file: File, fileName: string, uploadProgressHandler?: WRequestUploadProgressHandler) {
+export async function uploadFile(
+  pageId: string,
+  file: File,
+  fileName: string,
+  uploadProgressHandler?: WRequestUploadProgressHandler,
+  signal?: AbortSignal,
+) {
   return await wFetch(`/pw-api/articles/${pageId}/files`, {
     method: 'POST',
     backend: 'xhr',
     uploadProgressHandler,
+    signal,
     body: file,
     headers: {
       'X-File-Name': fileName,

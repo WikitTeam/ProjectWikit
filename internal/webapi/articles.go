@@ -118,6 +118,9 @@ func (h *Articles) answer(w http.ResponseWriter, r *http.Request, loc *i18n.Loca
 var (
 	errForbidden = errors.New("webapi: the visitor may not see this page")
 	errNotFound  = errors.New("webapi: no such page")
+	// A visitor who cancels an upload leaves its body half sent. Nobody is left to
+	// answer and nothing went wrong on this side.
+	errClientGone = errors.New("webapi: the client stopped sending")
 )
 
 func (h *Articles) fail(w http.ResponseWriter, loc *i18n.Localizer, err error) {
@@ -126,6 +129,8 @@ func (h *Articles) fail(w http.ResponseWriter, loc *i18n.Localizer, err error) {
 		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
 	case errors.Is(err, errNotFound):
 		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-page-not-found")))
+	case errors.Is(err, errClientGone):
+		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-request")))
 	default:
 		h.deps.log().Error("article api", "err", err)
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))

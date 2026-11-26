@@ -382,7 +382,7 @@ func (h *Articles) receive(r *http.Request, loc *i18n.Localizer, limits quota.Li
 			break
 		}
 		if readErr != nil {
-			return fail("", readErr)
+			return fail("", fmt.Errorf("%w: %v", errClientGone, readErr))
 		}
 	}
 	if err := out.Close(); err != nil {
