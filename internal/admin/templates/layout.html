@@ -99,7 +99,7 @@
         <nav class="admin-toc" aria-label="{{.T "admin.toc"}}" hidden>
           <details>
             <summary class="admin-toc-title">{{.T "admin.toc"}}</summary>
-            <ol></ol>
+            <ul></ul>
           </details>
         </nav>
         {{.Body}}
@@ -114,7 +114,7 @@
   if (!toc) { return; }
   var heads = document.querySelectorAll('#sm-action-area .widget-title h5');
   if (heads.length < 2) { return; }
-  var list = toc.querySelector('ol');
+  var list = toc.querySelector('ul');
   heads.forEach(function (h, i) {
     var box = h.closest('.widget-box') || h.closest('.widget-title');
     if (!box.id) { box.id = 'section-' + (i + 1); }

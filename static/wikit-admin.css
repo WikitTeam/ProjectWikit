@@ -574,7 +574,7 @@ body.admin .system-container { min-height: calc(100vh - 66px); }
 }
 .admin-shell .admin-toc[hidden] { display: none; }
 .admin-shell .admin-toc-title { font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
-.admin-shell .admin-toc ol { margin: 4px 0 0 20px; padding: 0; }
+.admin-shell .admin-toc ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .admin-shell .admin-toc li { font-size: 14px; line-height: 1.7; }
 .admin-shell .admin-toc a { color: var(--signal); text-decoration: none; }
 .admin-shell .admin-toc a:hover { color: var(--ledger); text-decoration: underline; text-underline-offset: 3px; }
