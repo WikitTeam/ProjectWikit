@@ -144,9 +144,13 @@
         <div class="pins-head">
           <span class="label">{{.T "profile.pinned"}}</span>
           {{if .PinPicker}}
-          <details class="pin-picker">
-            <summary class="btn-ghost">{{.T "profile.pin-customize"}}</summary>
+          <button type="button" class="btn-ghost pin-picker-open">{{.T "profile.pin-customize"}}</button>
+          <dialog class="pin-picker" aria-labelledby="pin-picker-title">
             <form class="pin-picker-panel" method="post" action="/-/profile/pins" data-limit="{{.PinLimit}}">
+              <div class="pin-picker-head">
+                <h2 id="pin-picker-title">{{.T "profile.pin-customize"}}</h2>
+                <button type="button" class="pin-picker-close" aria-label="{{.T "profile.pin-close"}}">&times;</button>
+              </div>
               <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
               <input type="hidden" name="back" value="{{esc .ProfileURL}}">
               <p class="pin-picker-hint">{{.T "profile.pin-picker-hint" "count" .PinLimit}}</p>
@@ -157,12 +161,15 @@
                 <li><label><input type="checkbox" name="article_id" value="{{.ArticleID}}"{{if .Pinned}} checked{{end}}><span class="pin-picker-title">{{esc .Title}}</span><span class="pin-picker-site">{{esc .Site}}</span></label></li>
                 {{end}}
               </ul>
-              <button class="btn-primary" type="submit">{{.T "profile.pin-save"}}</button>
+              <div class="pin-picker-actions">
+                <button type="button" class="btn-ghost pin-picker-cancel">{{.T "profile.pin-cancel"}}</button>
+                <button class="btn-primary" type="submit">{{.T "profile.pin-save"}}</button>
+              </div>
               {{else}}
               <div class="empty">{{.T "profile.pin-nothing"}}</div>
               {{end}}
             </form>
-          </details>
+          </dialog>
           {{end}}
         </div>
         {{if not .Pins}}

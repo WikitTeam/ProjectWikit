@@ -1029,6 +1029,8 @@
   "profile.password-new": "新密码",
   "profile.password-submit": "修改密码",
   "profile.personal": "个人",
+  "profile.pin-cancel": "取消",
+  "profile.pin-close": "关闭",
   "profile.pin-customize": "管理置顶",
   "profile.pin-empty": "尚未置顶任何页面。",
   "profile.pin-filter": "筛选页面",

@@ -821,12 +821,18 @@ body.wikit-page .system-container:has(.auth-shell) .site-footer a:focus-visible 
 .wikit-scope .feed .pin-mark { font-size: 11px; color: var(--signal); border: 1px solid var(--signal); border-radius: var(--rad-sm); padding: 0 5px; line-height: 16px; }
 .wikit-scope .pins-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .wikit-scope .pins-head .label { margin: 0; }
-.wikit-scope .pin-picker summary { list-style: none; cursor: pointer; padding: 3px 10px; font-size: 13px; }
-.wikit-scope .pin-picker summary::-webkit-details-marker { display: none; }
-.wikit-scope .pin-picker-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #fff; border: 1px solid var(--rule); border-radius: var(--rad); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.wikit-scope .pin-picker-open { cursor: pointer; padding: 3px 10px; font-size: 13px; }
+.wikit-scope dialog.pin-picker { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 64px); margin: auto; padding: 0; color: var(--ink); background: #fff; border: 1px solid var(--rule); border-radius: var(--rad); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); }
+.wikit-scope dialog.pin-picker::backdrop { background: rgba(0, 0, 0, 0.35); }
+.wikit-scope .pin-picker-panel { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.wikit-scope .pin-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wikit-scope .pin-picker-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.wikit-scope .pin-picker-close { padding: 0 4px; font-size: 20px; line-height: 1; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.wikit-scope .pin-picker-close:hover { color: var(--ink); }
+.wikit-scope .pin-picker-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .wikit-scope .pin-picker-hint { margin: 0; font-size: 13px; color: var(--muted); }
 .wikit-scope .pin-picker-filter { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--rule); border-radius: var(--rad-sm); font-size: 13px; }
-.wikit-scope .pin-picker-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border-top: 1px solid var(--rule); }
+.wikit-scope .pin-picker-list { list-style: none; margin: 0; padding: 0; max-height: min(360px, 50vh); overflow-y: auto; border-top: 1px solid var(--rule); }
 .wikit-scope .pin-picker-list li { border-bottom: 1px solid var(--rule); }
 .wikit-scope form.pin-picker-panel .pin-picker-list li > label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; padding: 7px 4px; font-size: 13px; font-weight: 400; cursor: pointer; }
 .wikit-scope form.pin-picker-panel .pin-picker-list li > label:hover { background: var(--well); }

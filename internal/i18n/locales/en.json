@@ -1029,6 +1029,8 @@
   "profile.password-new": "New password",
   "profile.password-submit": "Change password",
   "profile.personal": "Personal",
+  "profile.pin-cancel": "Cancel",
+  "profile.pin-close": "Close",
   "profile.pin-customize": "Manage pins",
   "profile.pin-empty": "No pages pinned yet.",
   "profile.pin-filter": "Filter pages",

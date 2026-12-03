@@ -37,9 +37,10 @@ function attachScoreTrend() {
 }
 
 function attachPinPicker() {
-  const picker = document.querySelector<HTMLDetailsElement>('details.pin-picker')
+  const picker = document.querySelector<HTMLDialogElement>('dialog.pin-picker')
+  const opener = document.querySelector<HTMLButtonElement>('.pin-picker-open')
   const form = picker?.querySelector<HTMLFormElement>('.pin-picker-panel')
-  if (!picker || !form) return
+  if (!picker || !opener || !form) return
   const limit = Number(form.dataset.limit) || 0
   const boxes = [...form.querySelectorAll<HTMLInputElement>('input[name="article_id"]')]
 
@@ -58,11 +59,17 @@ function attachPinPicker() {
     }
   })
 
-  document.addEventListener('click', e => {
-    if (picker.open && !picker.contains(e.target as Node)) picker.open = false
+  const initial = boxes.map(b => b.checked)
+  picker.addEventListener('close', () => {
+    boxes.forEach((b, i) => (b.checked = initial[i]))
+    cap()
   })
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && picker.open) picker.open = false
+  opener.addEventListener('click', () => picker.showModal())
+  for (const button of picker.querySelectorAll<HTMLButtonElement>('.pin-picker-close, .pin-picker-cancel')) {
+    button.addEventListener('click', () => picker.close())
+  }
+  picker.addEventListener('click', e => {
+    if (e.target === picker) picker.close()
   })
 }
 
