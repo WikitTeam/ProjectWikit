@@ -45,17 +45,26 @@ func TestTReturnsIDWhenMissing(t *testing.T) {
 	}
 }
 
-func TestTFallsBackToDefaultLanguage(t *testing.T) {
+func TestTFallsBackToEnglish(t *testing.T) {
 	dir := t.TempDir()
 	writeCatalog(t, dir, "fr", map[string]string{"toc-open": "Déplier"})
-	b := load(t, dir)
-
-	l := b.Localizer("fr")
+	l := load(t, dir).Localizer("fr")
 	if got := l.T("toc-open"); got != "Déplier" {
 		t.Errorf("T(%q) = %q, want %q", "toc-open", got, "Déplier")
 	}
-	if got := l.T("toc-close"); got != "收起" {
-		t.Errorf("T(%q) = %q, want fallback %q", "toc-close", got, "收起")
+	want := load(t, "").Localizer(FallbackLanguage).T("toc-close")
+	if got := l.T("toc-close"); got != want {
+		t.Errorf("T(%q) = %q, want %q", "toc-close", got, want)
+	}
+}
+
+func TestTFallsBackToDefaultLanguageAfterEnglish(t *testing.T) {
+	dir := t.TempDir()
+	writeCatalog(t, dir, "fr", map[string]string{"toc-open": "Déplier"})
+	writeCatalog(t, dir, DefaultLanguage, map[string]string{"only-source": "仅中文"})
+	l := load(t, dir).Localizer("fr")
+	if got := l.T("only-source"); got != "仅中文" {
+		t.Errorf("T(%q) = %q, want %q", "only-source", got, "仅中文")
 	}
 }
 

@@ -21,6 +21,7 @@ var embedded embed.FS
 const (
 	DefaultLanguage  = "zh-hans"
 	InstanceLanguage = "en"
+	FallbackLanguage = "en"
 	embeddedDir      = "locales"
 	fileSuffix       = ".json"
 )
@@ -143,14 +144,14 @@ type Localizer struct {
 func (l *Localizer) Lang() string { return l.lang }
 
 func (l *Localizer) T(id string, args ...any) string {
-	text, ok := l.bundle.catalogs[l.lang][id]
-	if !ok {
-		text, ok = l.bundle.catalogs[DefaultLanguage][id]
+	// An unfinished translation is filled in from English before Chinese, since
+	// more of its readers can follow English.
+	for _, lang := range []string{l.lang, FallbackLanguage, DefaultLanguage} {
+		if text, ok := l.bundle.catalogs[lang][id]; ok {
+			return expand(text, args)
+		}
 	}
-	if !ok {
-		return id
-	}
-	return expand(text, args)
+	return id
 }
 
 func Normalize(lang string) string {

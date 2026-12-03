@@ -20,11 +20,8 @@ export function language(): string {
   return current
 }
 
-// A missing key falls back to the source language rather than to the key
-// itself, because the bundle always carries zh-hans and showing Chinese beats
-// showing search.total to a reader.
 export function t(key: string, vars?: Record<string, string | number>): string {
-  const text = catalogs[current]?.[key] ?? catalogs[FALLBACK][key] ?? key
+  const text = catalogs[current]?.[key] ?? catalogs.en[key] ?? catalogs[FALLBACK][key] ?? key
   if (!vars) {
     return text
   }
