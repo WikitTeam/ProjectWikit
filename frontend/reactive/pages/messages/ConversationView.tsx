@@ -226,7 +226,7 @@ const ConversationView: React.FC<Props> = ({ partnerId, onMessageSent }) => {
             <Styled.BackButton href={`/-${Paths.messages}`}>← </Styled.BackButton>
             <Trans
               id="messages.conversation-view.with-partner"
-              children={{ partner: <a href={`/-/users/${partnerId}-${partner?.username || ''}`}>{partnerLabel}</a> }}
+              children={{ partner: <a href={partner ? `/-/users/${encodeURIComponent(partner.urlName || partner.username)}` : `/-/userid/${partnerId}`}>{partnerLabel}</a> }}
             />
             <Styled.HeaderSpacer />
             <Styled.ReportButton onClick={enterSelectMode}>{t('messages.conversation-view.report')}</Styled.ReportButton>

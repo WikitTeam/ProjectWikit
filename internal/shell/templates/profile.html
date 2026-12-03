@@ -15,7 +15,7 @@
     <main class="app-main">
 
       <div class="section-head">
-        <div class="kicker-crumb"><b>{{.T "profile.personal"}}</b><span class="sep">/</span>{{.T "profile.user"}}<span class="sep">/</span>{{.ID}}-{{esc .DisplayName}}</div>
+        <div class="kicker-crumb"><b>{{.T "profile.personal"}}</b><span class="sep">/</span>{{.T "profile.user"}}<span class="sep">/</span>{{esc .DisplayName}}{{.T "profile.user-id" "id" .ID}}</div>
       </div>
 
       <div class="profile-head">

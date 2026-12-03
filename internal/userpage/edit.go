@@ -376,7 +376,7 @@ func (h *EditHandler) page(r *http.Request, loc *i18n.Localizer, current *db.Sit
 		SiteTitle:      siteTitle(current),
 		DisplayName:    displayName(profile),
 		Avatar:         avatar(profile),
-		ProfileURL:     Prefix + url.PathEscape(profile.Username),
+		ProfileURL:     Prefix + url.PathEscape(profile.URLName()),
 		FullName:       strings.TrimSpace(profile.FirstName + " " + profile.LastName),
 		Bio:            profile.Bio,
 		AdvancedEditor: pageconfig.PreferenceEnabled(raw),

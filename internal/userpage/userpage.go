@@ -35,7 +35,10 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
 
-const Prefix = "/-/users/"
+const (
+	Prefix   = "/-/users/"
+	IDPrefix = "/-/userid/"
+)
 
 type Deps struct {
 	DB      *db.DB
@@ -72,6 +75,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
+	if raw, ok := strings.CutPrefix(r.URL.Path, IDPrefix); ok {
+		h.serveID(w, r, raw)
+		return
+	}
 	name, ok := strings.CutPrefix(r.URL.Path, Prefix)
 	if !ok || name == "" || strings.Contains(name, "/") {
 		h.userNotFound(w, r, name)
@@ -82,15 +89,25 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveDay(w, r, name)
 		return
 	}
-	token, fresh := csrf.Token(r)
-	body, err := h.page(r, name, token)
+	profile, moved, err := h.lookup(r, name)
+	if errors.Is(err, db.ErrNotFound) {
+		h.userNotFound(w, r, name)
+		return
+	}
 	if err != nil {
-		h.log().Error("render profile", "path", r.URL.Path, "err", err)
+		h.log().Error("look up profile", "path", r.URL.Path, "err", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
-	if body == "" {
-		h.userNotFound(w, r, name)
+	if moved {
+		redirect(w, canonicalURL(profile, r.URL.RawQuery), http.StatusFound)
+		return
+	}
+	token, fresh := csrf.Token(r)
+	body, err := h.page(r, profile, token)
+	if err != nil {
+		h.log().Error("render profile", "path", r.URL.Path, "err", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
 
@@ -105,7 +122,34 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) page(r *http.Request, name, token string) (string, error) {
+func (h *Handler) serveID(w http.ResponseWriter, r *http.Request, raw string) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		h.userNotFound(w, r, raw)
+		return
+	}
+	profile, err := h.deps.DB.ProfileByID(r.Context(), id)
+	if errors.Is(err, db.ErrNotFound) {
+		h.userNotFound(w, r, raw)
+		return
+	}
+	if err != nil {
+		h.log().Error("look up profile", "path", r.URL.Path, "err", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	redirect(w, canonicalURL(profile, r.URL.RawQuery), http.StatusFound)
+}
+
+func canonicalURL(profile *db.Profile, query string) string {
+	target := Prefix + url.PathEscape(profile.URLName())
+	if query != "" {
+		target += "?" + query
+	}
+	return target
+}
+
+func (h *Handler) page(r *http.Request, profile *db.Profile, token string) (string, error) {
 	ctx := r.Context()
 	current := site.FromContext(ctx)
 	if current == nil {
@@ -113,14 +157,6 @@ func (h *Handler) page(r *http.Request, name, token string) (string, error) {
 	}
 	viewer := auth.FromContext(ctx)
 	loc := h.deps.Bundle.For(ctx)
-
-	profile, err := h.lookup(r, name)
-	if errors.Is(err, db.ErrNotFound) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
 
 	data, err := h.data(r, loc, current, profile, viewer)
 	if err != nil {
@@ -151,18 +187,34 @@ func (h *Handler) page(r *http.Request, name, token string) (string, error) {
 	return out.String(), err
 }
 
-func (h *Handler) lookup(r *http.Request, name string) (*db.Profile, error) {
-	if id, ok := numericID(name); ok {
-		return h.deps.DB.ProfileByID(r.Context(), id)
+// A unique display name and the old id-prefixed links still resolve, but as
+// moved, so the address bar always ends on the username.
+func (h *Handler) lookup(r *http.Request, name string) (*db.Profile, bool, error) {
+	ctx := r.Context()
+	profile, err := h.deps.DB.ProfileByName(ctx, name)
+	if !errors.Is(err, db.ErrNotFound) {
+		return profile, false, err
 	}
-	return h.deps.DB.ProfileByName(r.Context(), wikidot.CanonicalizeUsername(name))
+	if canonical := wikidot.CanonicalizeUsername(name); canonical != name && canonical != "" {
+		profile, err = h.deps.DB.ProfileByName(ctx, canonical)
+		if !errors.Is(err, db.ErrNotFound) {
+			return profile, false, err
+		}
+	}
+	profile, err = h.deps.DB.ProfileByDisplayName(ctx, name)
+	if !errors.Is(err, db.ErrNotFound) {
+		return profile, err == nil, err
+	}
+	if id, ok := numericID(name); ok {
+		profile, err = h.deps.DB.ProfileByID(ctx, id)
+		return profile, err == nil, err
+	}
+	return nil, false, db.ErrNotFound
 }
 
-// The tail after the id is never looked up, but it has to be there and it has
-// to be a slug, or the whole thing is read as a name instead.
 func numericID(name string) (int64, bool) {
-	digits, slug, found := strings.Cut(name, "-")
-	if !found || slug == "" || !isSlug(slug) {
+	digits, rest, found := strings.Cut(name, "-")
+	if !found || rest == "" {
 		return 0, false
 	}
 	id, err := strconv.ParseInt(digits, 10, 64)
@@ -172,22 +224,13 @@ func numericID(name string) (int64, bool) {
 	return id, true
 }
 
-func isSlug(s string) bool {
-	for _, r := range s {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 func (h *Handler) data(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	profile *db.Profile, viewer *db.User) (shell.Profile, error) {
 
 	ctx := r.Context()
 	data := shell.Profile{
 		ID:          profile.ID,
-		ProfileURL:  Prefix + url.PathEscape(profile.Username),
+		ProfileURL:  Prefix + url.PathEscape(profile.URLName()),
 		DisplayName: displayName(profile),
 		Avatar:      avatar(profile),
 		AuthIcon:    authIcon(current),
@@ -685,7 +728,7 @@ func firstNonEmpty(values ...string) string {
 
 func (h *Handler) userNotFound(w http.ResponseWriter, r *http.Request, name string) {
 	loc := h.deps.Bundle.For(r.Context())
-	shell.New(loc, h.deps.Assets).Missing(w, r, loc.T("system.user-not-found", "name", name))
+	shell.New(loc, h.deps.Assets).MissingUser(w, r, loc.T("system.user-not-found", "name", name))
 }
 
 func siteID(ctx context.Context) int64 {

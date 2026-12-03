@@ -434,6 +434,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		webapi.PreviewPath:           preview,
 		webapi.FeedPath:              feed,
 		userpage.Prefix:              profile,
+		userpage.IDPrefix:            profile,
 		userpage.EditPrefix:          profileForm,
 		account.LoginPath:            login,
 		account.LogoutPath:           logout,

@@ -57,7 +57,7 @@ func TestSiteSetHref(t *testing.T) {
 	}
 }
 
-func TestNumericIDTakesTheDjangoShape(t *testing.T) {
+func TestNumericID(t *testing.T) {
 	cases := []struct {
 		name string
 		id   int64
@@ -67,8 +67,8 @@ func TestNumericIDTakesTheDjangoShape(t *testing.T) {
 		{"12-probe_author-2", 12, true},
 		{"1", 0, false},
 		{"1-", 0, false},
-		{"1-中文", 0, false},
-		{"1-a.b", 0, false},
+		{"6598-墨霜-幻梦", 6598, true},
+		{"1-a.b", 1, true},
 		{"admin", 0, false},
 		{"-1-admin", 0, false},
 	}

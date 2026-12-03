@@ -39,6 +39,17 @@ func (d *DB) ProfileByName(ctx context.Context, name string) (*Profile, error) {
 	return d.profile(ctx, qProfileByName, name)
 }
 
+// A display name is not unique, so it names a profile only while one user holds it.
+var qProfileByDisplayName = register("ProfileByDisplayName", `
+SELECT `+profileColumns+`
+FROM web_user
+WHERE display_name = $1 AND display_name <> ''
+  AND (SELECT count(*) FROM web_user WHERE display_name = $1) = 1`)
+
+func (d *DB) ProfileByDisplayName(ctx context.Context, name string) (*Profile, error) {
+	return d.profile(ctx, qProfileByDisplayName, name)
+}
+
 func (d *DB) profile(ctx context.Context, query string, arg any) (*Profile, error) {
 	var p Profile
 	dest, finish := userDest(&p.User)

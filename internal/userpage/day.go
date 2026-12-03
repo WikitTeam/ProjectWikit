@@ -59,7 +59,7 @@ func (h *Handler) day(r *http.Request, name string) ([]dayItem, error) {
 	}
 	viewer := auth.FromContext(ctx)
 	loc := h.deps.Bundle.For(ctx)
-	profile, err := h.lookup(r, name)
+	profile, _, err := h.lookup(r, name)
 	if err != nil {
 		return nil, err
 	}

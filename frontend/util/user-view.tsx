@@ -37,12 +37,12 @@ const UserView: React.FC<Props> = ({ data, avatarHover, hideAvatar }) => {
   return (
     <span className={`printuser w-user ${avatarHover !== false ? 'avatarhover' : ''}`} data-user-name={data.username}>
       {data.showAvatar && !hideAvatar && (
-        <a href={`/-/users/${data.id}-${encodeURIComponent(data.username)}`}>
+        <a href={`/-/users/${encodeURIComponent(data.urlName || data.username)}`}>
           <img className="small" src={avatar} alt={data.name} />
         </a>
       )}
       &nbsp;
-      <a href={`/-/users/${data.id}-${encodeURIComponent(data.username)}`}>{data.name}</a>
+      <a href={`/-/users/${encodeURIComponent(data.urlName || data.username)}`}>{data.name}</a>
     </span>
   )
 }

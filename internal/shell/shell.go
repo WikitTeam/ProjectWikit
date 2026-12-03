@@ -749,7 +749,14 @@ func (v profileView) date(at time.Time) string {
 }
 
 func (r *Renderer) Missing(w http.ResponseWriter, req *http.Request, message string) {
-	heading := r.loc.T("system.not-found-title")
+	r.missing(w, req, r.loc.T("system.not-found-title"), message)
+}
+
+func (r *Renderer) MissingUser(w http.ResponseWriter, req *http.Request, message string) {
+	r.missing(w, req, r.loc.T("system.user-not-found-title"), message)
+}
+
+func (r *Renderer) missing(w http.ResponseWriter, req *http.Request, heading, message string) {
 	content, err := r.Notice(Notice{Heading: heading, Body: message, LinkURL: "/", LinkText: r.loc.T("system.back-home")})
 	var out strings.Builder
 	if err == nil {
