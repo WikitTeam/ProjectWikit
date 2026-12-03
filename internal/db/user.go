@@ -73,6 +73,14 @@ func (u *User) DisplayLabel() string {
 	return firstNonEmpty(u.DisplayName, u.Username)
 }
 
+// Has to name users exactly as DisplayLabel does, or the admin lists drift
+// from the rest of the site.
+func userLabel(alias string) string {
+	return `CASE WHEN ` + alias + `.type = 'wikidot' THEN 'wd:' || coalesce(nullif(` + alias + `.display_name, ''), nullif(` +
+		alias + `.wikidot_username, ''), ` + alias + `.username) ELSE coalesce(nullif(` + alias + `.display_name, ''), ` +
+		alias + `.username) END`
+}
+
 func (u *User) URLName() string {
 	if u.Type == UserTypeWikidot {
 		return firstNonEmpty(u.WikidotUsername, u.Username)

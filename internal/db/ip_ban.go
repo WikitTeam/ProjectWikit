@@ -20,7 +20,7 @@ type IPBan struct {
 }
 
 var qIPBans = register("IPBans", `
-SELECT b.id, b.network::text, b.until, b.reason, coalesce(u.username, ''), b.set_at
+SELECT b.id, b.network::text, b.until, b.reason, coalesce(`+userLabel("u")+`, ''), b.set_at
 FROM pwikit_ip_ban b LEFT JOIN web_user u ON u.id = b.set_by_id
 WHERE b.site_id = $1
 ORDER BY b.set_at DESC, b.id DESC`)

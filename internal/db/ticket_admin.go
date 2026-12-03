@@ -32,8 +32,8 @@ type TicketRow struct {
 	Reply      string
 }
 
-const ticketColumns = `t.id, t.kind, coalesce(a.username, ''), t.subject, t.body, t.source_page,
-	t.status, t.admin_notes, t.created_at, t.reviewed_at, coalesce(rev.username, ''), t.granted_role_id,
+var ticketColumns = `t.id, t.kind, coalesce(` + userLabel("a") + `, ''), t.subject, t.body, t.source_page,
+	t.status, t.admin_notes, t.created_at, t.reviewed_at, coalesce(` + userLabel("rev") + `, ''), t.granted_role_id,
 	t.author_id, t.reply`
 
 const ticketJoins = `

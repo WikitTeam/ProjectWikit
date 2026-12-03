@@ -29,9 +29,9 @@ type ReportRow struct {
 	Reply      string
 }
 
-const reportColumns = `r.id, coalesce(rep.username, ''), coalesce(tgt.username, ''),
+var reportColumns = `r.id, coalesce(` + userLabel("rep") + `, ''), coalesce(` + userLabel("tgt") + `, ''),
 	r.reason, r.reported_messages::text, r.status, r.admin_notes, r.created_at,
-	r.reviewed_at, coalesce(rev.username, ''), r.reporter_id, r.reply`
+	r.reviewed_at, coalesce(` + userLabel("rev") + `, ''), r.reporter_id, r.reply`
 
 const reportJoins = `
 FROM web_userreport r

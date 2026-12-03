@@ -640,6 +640,7 @@
   "admin.user-type-system": "System user",
   "admin.user-type-wikidot": "Wikidot user",
   "admin.users": "Users",
+  "admin.user-page": "User page",
   "admin.view-all": "View all",
   "admin.warn-delete": "Pages are deleted along with their history, files and ratings. This can't be undone.",
   "admin.warn-revert": "Reverting also restores the title, tags, parent page, ratings and files.",

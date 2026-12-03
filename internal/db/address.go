@@ -62,6 +62,7 @@ func (d *DB) WriteAdminNote(ctx context.Context, n AdminNote) error {
 type AdminNoteRow struct {
 	ID        int64
 	User      string
+	UserURL   string
 	Stale     string
 	Action    string
 	Screen    string
@@ -71,7 +72,8 @@ type AdminNoteRow struct {
 }
 
 var qAdminNotes = register("AdminNotes", `
-SELECT l.id, coalesce(u.username, ''), l.stale_name, l.action, l.screen, l.target, l.label, l.created_at
+SELECT l.id, coalesce(`+userLabel("u")+`, ''),
+	coalesce(CASE WHEN u.type = 'wikidot' THEN nullif(u.wikidot_username, '') END, u.username, ''), l.stale_name, l.action, l.screen, l.target, l.label, l.created_at
 FROM pwikit_admin_log l
 LEFT JOIN web_user u ON u.id = l.user_id
 WHERE ($1 = '' OR l.screen = $1) AND l.site_id = $4
@@ -91,7 +93,7 @@ func (d *DB) AdminNotes(ctx context.Context, siteID int64, screen string, limit,
 	var out []AdminNoteRow
 	for rows.Next() {
 		var one AdminNoteRow
-		if err := rows.Scan(&one.ID, &one.User, &one.Stale, &one.Action,
+		if err := rows.Scan(&one.ID, &one.User, &one.UserURL, &one.Stale, &one.Action,
 			&one.Screen, &one.Target, &one.Label, &one.CreatedAt); err != nil {
 			return nil, err
 		}

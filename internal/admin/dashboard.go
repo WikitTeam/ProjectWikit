@@ -237,8 +237,8 @@ func (h *Handler) recentActions(ctx context.Context) ([]actionRow, error) {
 			who = e.Stale
 		}
 		var href string
-		if e.User != "" {
-			href = profileHref(e.User)
+		if e.UserURL != "" {
+			href = profileHref(e.UserURL)
 		}
 		out = append(out, actionRow{
 			Action:    e.Action,

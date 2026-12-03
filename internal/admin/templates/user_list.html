@@ -42,7 +42,7 @@
   <tbody>
     {{range .Users}}
     <tr>
-      <td><span class="printuser"><a href="{{esc $.Base}}{{.ID}}">{{if eq .Type "wikidot"}}{{esc .WikidotUsername}}{{else}}{{esc .Username}}{{end}}</a></span></td>
+      <td><span class="printuser"><a href="{{esc $.Base}}{{.ID}}">{{esc .Label}}</a></span>{{if ne .Label .Handle}} <span class="stamp">{{esc .Handle}}</span>{{end}}</td>
       <td>{{enum "admin.user-type-" .Type}}</td>
       {{if $.SeeEmail}}<td class="stamp">{{if .Email}}{{esc .Email}}{{else}}&mdash;{{end}}</td>{{end}}
       <td>
@@ -52,7 +52,7 @@
         {{else if .ActiveAt $.Now}}<span class="state on">{{t "admin.active"}}</span>
         {{else}}<span class="state">{{t "admin.inactive"}}</span>{{end}}
       </td>
-      <td class="right"><a class="btn btn-mini" href="{{esc $.Base}}{{.ID}}"><i class="fas fa-pen"></i>{{t "admin.edit"}}</a></td>
+      <td class="right"><a class="btn btn-mini" href="{{esc .ProfileHref}}"><i class="fas fa-user"></i>{{t "admin.user-page"}}</a> <a class="btn btn-mini" href="{{esc $.Base}}{{.ID}}"><i class="fas fa-pen"></i>{{t "admin.edit"}}</a></td>
     </tr>
     {{else}}
     <tr><td colspan="5" class="muted">{{t "admin.empty"}}</td></tr>

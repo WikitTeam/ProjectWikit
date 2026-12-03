@@ -640,6 +640,7 @@
   "admin.user-type-system": "系统用户",
   "admin.user-type-wikidot": "Wikidot 用户",
   "admin.users": "用户",
+  "admin.user-page": "用户页",
   "admin.view-all": "查看全部",
   "admin.warn-delete": "页面将连同其历史记录、附件和评分一并删除，此操作无法撤销。",
   "admin.warn-revert": "回退将一并还原标题、标签、父页面、评分和附件。",

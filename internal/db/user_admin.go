@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,18 @@ type AdminUserRow struct {
 
 	OperationIndex int
 	Roles          []int64
+}
+
+func (u AdminUserRow) Label() string {
+	return (&User{Type: u.Type, Username: u.Username, WikidotUsername: u.WikidotUsername, DisplayName: u.DisplayName}).DisplayLabel()
+}
+
+func (u AdminUserRow) Handle() string {
+	return (&User{Type: u.Type, Username: u.Username, WikidotUsername: u.WikidotUsername}).URLName()
+}
+
+func (u AdminUserRow) ProfileHref() string {
+	return "/-/users/" + url.PathEscape(u.Handle())
 }
 
 const adminUserColumns = `id, type, username, coalesce(wikidot_username, ''), coalesce(display_name, ''),
