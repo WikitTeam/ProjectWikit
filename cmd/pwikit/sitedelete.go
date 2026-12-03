@@ -38,9 +38,8 @@ func (a asker) yes(prompt string, fallback bool) bool {
 	return fallback
 }
 
-// Every step asks again, and a missing backup asks once more, because nothing
-// can bring the site back afterwards.
-func deleteSite(ctx context.Context, conn *db.DB, dsn, dataDir, slug string) error {
+// A missing backup asks once more, since nothing can bring the site back.
+func deleteSite(ctx context.Context, conn *db.DB, dsn, dataDir, slug string, yes bool) error {
 	if slug == "" {
 		return errors.New("delete needs -slug")
 	}
@@ -77,17 +76,14 @@ func deleteSite(ctx context.Context, conn *db.DB, dsn, dataDir, slug string) err
 	}
 	fmt.Println()
 
-	backedUp := false
-	if ask.yes("A backup is the only way to get this site back. Back up the whole instance now? [Y/n] ", true) {
-		if err := createBackup(dsn, files, "", p.Backups(), "", false); err != nil {
+	backedUp := yes || ask.yes("A backup is the only way to get this site back. Back it up now? [Y/n] ", true)
+	if backedUp {
+		if err := createBackup(dsn, files, "", p.Backups(), target.Slug, false); err != nil {
 			return fmt.Errorf("backup failed, %w: %w", errDeleteCancelled, err)
 		}
-		backedUp = true
-	} else {
-		backedUp = ask.yes("Is there already a backup that holds this site? [y/N] ", false)
 	}
 
-	if ask.line(fmt.Sprintf("Type the slug of the site to delete (%s): ", target.Slug)) != target.Slug {
+	if !yes && ask.line(fmt.Sprintf("Type the slug of the site to delete (%s): ", target.Slug)) != target.Slug {
 		return errDeleteCancelled
 	}
 	if !backedUp {
@@ -96,10 +92,6 @@ func deleteSite(ctx context.Context, conn *db.DB, dsn, dataDir, slug string) err
 			return errDeleteCancelled
 		}
 	}
-	if !ask.yes(fmt.Sprintf("Delete %s now? This cannot be undone. [y/N] ", target.Slug), false) {
-		return errDeleteCancelled
-	}
-
 	dirs, err := conn.DeleteSite(ctx, target.Slug)
 	if err != nil {
 		return err

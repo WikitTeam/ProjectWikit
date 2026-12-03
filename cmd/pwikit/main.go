@@ -862,6 +862,7 @@ Options for rebind:
 
 Options for delete:
   -slug          site to delete
+  -yes           back the site up and delete it without asking
 
 Options for limits:
   -slug          site to show or change; left out, every site is shown
@@ -878,6 +879,7 @@ Options for limits:
 	maxFile := fs.String("max-file", "", "largest file one upload may carry; 0 for no ceiling")
 	siteQuota := fs.String("quota", "", "how much the site's files may take together; 0 for no ceiling")
 	clearLimits := fs.Bool("clear", false, "forget the limits set from the command line")
+	yes := fs.Bool("yes", false, "with delete, back the site up and delete it without asking")
 	database := fs.String("database", os.Getenv(envDatabase), "PostgreSQL connection string")
 	dataDir := fs.String("data-dir", "", "state directory; defaults to the directory holding the executable")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -903,7 +905,7 @@ Options for limits:
 		return listSites(ctx, conn)
 	}
 	if sub == "delete" {
-		return deleteSite(ctx, conn, dsn, *dataDir, *slug)
+		return deleteSite(ctx, conn, dsn, *dataDir, *slug, *yes)
 	}
 	if sub == "limits" {
 		return siteLimits(ctx, conn, *dataDir, *slug, limitChange{maxFile: *maxFile, siteQuota: *siteQuota, clear: *clearLimits})
