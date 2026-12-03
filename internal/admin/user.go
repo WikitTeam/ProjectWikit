@@ -373,6 +373,21 @@ func (h *Handler) saveUser(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if err != nil {
 		return err
 	}
+	if maySetRoles {
+		roleList, err := h.deps.DB.AllRoles(ctx, siteID(ctx))
+		if err != nil {
+			return err
+		}
+		saved, err := h.deps.DB.AdminUser(ctx, siteID(ctx), stored.ID)
+		if err != nil {
+			return err
+		}
+		var by *int64
+		if mine != nil {
+			by = &mine.ID
+		}
+		h.tellRoleChanges(ctx, stored.ID, by, stored.Roles, saved.Roles, roleList)
+	}
 	if maySuper {
 		if err := h.deps.DB.SaveProfileExtras(ctx, stored.ID, social.FieldsFrom(r.PostForm), social.LinksFrom(r.PostForm)); err != nil {
 			return err

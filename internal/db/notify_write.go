@@ -20,6 +20,10 @@ const (
 	NotifyNewTicket          = "new_ticket"
 	NotifyPageDeleted        = "page_deleted"
 	NotifyExternal           = "external"
+	NotifyRoleGranted        = "role_granted"
+	NotifyRoleRevoked        = "role_revoked"
+	NotifySanctioned         = "sanctioned"
+	NotifySanctionLifted     = "sanction_lifted"
 )
 
 // Every kind outside these, bar direct messages, is a notice.

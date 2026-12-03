@@ -127,6 +127,23 @@ interface NotificationPageDeleted extends BaseNotification {
   message: string
 }
 
+interface NotificationRoleChange extends BaseNotification {
+  type: 'role_granted' | 'role_revoked'
+  roles: string[]
+}
+
+interface NotificationSanctioned extends BaseNotification {
+  type: 'sanctioned'
+  kind: 'ban' | 'mute' | 'edit' | 'rating'
+  until: string | null
+  reason: string
+}
+
+interface NotificationSanctionLifted extends BaseNotification {
+  type: 'sanction_lifted'
+  kind: 'ban' | 'mute' | 'edit' | 'rating'
+}
+
 interface NotificationExternal extends BaseNotification {
   type: 'external'
   title: string
@@ -150,6 +167,9 @@ export type Notification =
   | NotificationTicketResult
   | NotificationPageDeleted
   | NotificationAnnouncement
+  | NotificationRoleChange
+  | NotificationSanctioned
+  | NotificationSanctionLifted
 
 export interface NotificationsResponse {
   cursor: number

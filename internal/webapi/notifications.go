@@ -39,6 +39,10 @@ var notificationKinds = []string{
 	db.NotifyTicketResult,
 	db.NotifyPageDeleted,
 	db.NotifyAnnouncement,
+	db.NotifyRoleGranted,
+	db.NotifyRoleRevoked,
+	db.NotifySanctioned,
+	db.NotifySanctionLifted,
 }
 
 type Notifications struct {
@@ -241,6 +245,9 @@ func wantedKinds(raw string) ([]string, bool) {
 	return out, true
 }
 
+// These are about standing on one site, so they name it even when read there.
+var namesSite = []string{db.NotifyRoleGranted, db.NotifyRoleRevoked, db.NotifySanctioned, db.NotifySanctionLifted}
+
 // The stored meta is spread over the envelope, so a reader sees the same shape
 // the notification was written with plus the four fields every kind carries.
 func notificationJSON(one db.Notification, current *db.Site, scheme string) (wikijson.Object, error) {
@@ -250,7 +257,7 @@ func notificationJSON(one db.Notification, current *db.Site, scheme string) (wik
 		{Key: "created_at", Value: isoTime(one.CreatedAt)},
 		{Key: "is_viewed", Value: one.IsViewed},
 	}
-	if one.SiteID != 0 && (current == nil || one.SiteID != current.ID) {
+	if one.SiteID != 0 && (current == nil || one.SiteID != current.ID || slices.Contains(namesSite, one.Type)) {
 		out = append(out, wikijson.Field{Key: "site", Value: wikijson.Object{
 			{Key: "title", Value: one.SiteTitle},
 			{Key: "url", Value: scheme + "://" + one.SiteDomain},

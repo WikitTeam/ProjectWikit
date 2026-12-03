@@ -261,6 +261,26 @@ const Notification: React.FC<Props> = ({ notification, full }) => {
           </Styled.PostName>
         </>
       )
+    } else if (notification.type === 'role_granted' || notification.type === 'role_revoked') {
+      return (
+        <Styled.TypeName>
+          {t(`notifications.item.${notification.type === 'role_granted' ? 'role-granted' : 'role-revoked'}`, {
+            roles: notification.roles.join(t('notifications.item.role-separator')),
+          })}
+        </Styled.TypeName>
+      )
+    } else if (notification.type === 'sanctioned') {
+      return (
+        <>
+          <Styled.TypeName>{t(`notifications.item.sanctioned-${notification.kind}`)}</Styled.TypeName>
+          {notification.until && (
+            <Styled.PostContent>{t('notifications.item.sanction-until', { when: formatDate(new Date(notification.until)) })}</Styled.PostContent>
+          )}
+          {notification.reason && <Styled.PostContent>{t('notifications.item.sanction-reason', { reason: notification.reason })}</Styled.PostContent>}
+        </>
+      )
+    } else if (notification.type === 'sanction_lifted') {
+      return <Styled.TypeName>{t(`notifications.item.sanction-lifted-${notification.kind}`)}</Styled.TypeName>
     } else if (notification.type === 'direct_message') {
       return (
         <>
