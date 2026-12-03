@@ -660,6 +660,16 @@ func (h *Handler) loginStatus(req *request) (string, error) {
 		status.Unread = unread
 		status.CanEditArticles = perms.Resolve(subject, nil).Has(perms.EditArticles)
 		status.SiteSuperuser = subject.Superuser
+		sanctions, err := h.deps.DB.MemberSanctions(req.ctx, req.site.ID, req.user.ID)
+		if err != nil {
+			return "", err
+		}
+		now := time.Now()
+		for _, one := range sanctions {
+			if one.Until == nil || one.Until.After(now) {
+				status.Sanctions = append(status.Sanctions, one)
+			}
+		}
 	}
 	return status.JSON(req.loc)
 }

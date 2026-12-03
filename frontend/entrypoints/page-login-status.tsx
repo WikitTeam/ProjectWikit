@@ -7,16 +7,68 @@ import { UnreadCounts } from '../api/notifications'
 import { UserData } from '../api/user'
 import useConstCallback from '../util/const-callback'
 import { DEFAULT_AVATAR } from '../util/user-view'
-import { showErrorModal } from '../util/wikidot-modal'
+import formatDate from '../util/date-format'
+import WikidotModal, { showErrorModal } from '../util/wikidot-modal'
+
+interface Sanction {
+  kind: 'ban' | 'mute' | 'edit' | 'rating'
+  until: string | null
+  reason: string
+  setAt: string
+}
 
 interface Props {
   user: UserData
   notificationCount: number
   unread?: UnreadCounts
   signupClosed?: boolean
+  sanctions?: Sanction[]
 }
 
-const PageLoginStatus: React.FC<Props> = ({ user, notificationCount, unread, signupClosed }: Props) => {
+const SEEN_SANCTIONS = 'pwikit-seen-sanctions'
+
+const sanctionKey = (one: Sanction) => `${one.kind}@${one.setAt}`
+
+function seenSanctions(): string[] {
+  try {
+    return JSON.parse(window.localStorage.getItem(SEEN_SANCTIONS) || '[]')
+  } catch {
+    return []
+  }
+}
+
+const SanctionNotice: React.FC<{ sanctions: Sanction[] }> = ({ sanctions }) => {
+  const [shown, setShown] = useState<Sanction[]>(() => {
+    const seen = seenSanctions()
+    return sanctions.filter(one => !seen.includes(sanctionKey(one)))
+  })
+
+  const onClose = useConstCallback(() => {
+    try {
+      window.localStorage.setItem(SEEN_SANCTIONS, JSON.stringify(sanctions.map(sanctionKey)))
+    } catch {}
+    setShown([])
+  })
+
+  if (!shown.length) {
+    return null
+  }
+  return (
+    <WikidotModal buttons={[{ title: t('page-login-status.sanction-close'), onClick: onClose }]}>
+      {shown.map(one => (
+        <div key={sanctionKey(one)}>
+          <p>
+            <strong>{t(`page-login-status.sanction-${one.kind}`)}</strong>
+          </p>
+          {one.until && <p>{t('page-login-status.sanction-until', { when: formatDate(new Date(one.until)) })}</p>}
+          {one.reason && <p>{t('page-login-status.sanction-reason', { reason: one.reason })}</p>}
+        </div>
+      ))}
+    </WikidotModal>
+  )
+}
+
+const PageLoginStatus: React.FC<Props> = ({ user, notificationCount, unread, signupClosed, sanctions }: Props) => {
   const withCount = (label: string, count?: number) => (count ? t('page-login-status.with-count', { label, count }) : label)
   const [isOpen, setIsOpen] = useState(false)
   const [unreadMessages, setUnreadMessages] = useState(unread?.messages)
@@ -73,6 +125,7 @@ const PageLoginStatus: React.FC<Props> = ({ user, notificationCount, unread, sig
   } else {
     return (
       <>
+        {sanctions && sanctions.length > 0 && <SanctionNotice sanctions={sanctions} />}
         <span className="printuser w-user">
           <a href={`/-/users/${user.urlName || user.username}`}>
             <img className="small" src={user.avatar || DEFAULT_AVATAR} alt={user.name || user.username} />

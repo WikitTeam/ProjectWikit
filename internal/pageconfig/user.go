@@ -1,6 +1,8 @@
 package pageconfig
 
 import (
+	"time"
+
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/roles"
@@ -112,6 +114,7 @@ type LoginStatus struct {
 	Unread            db.Unread
 	SiteSuperuser     bool
 	SignupClosed      bool
+	Sanctions         []db.MemberSanction
 }
 
 func (l LoginStatus) JSON(loc *i18n.Localizer) (string, error) {
@@ -133,6 +136,22 @@ func (l LoginStatus) JSON(loc *i18n.Localizer) (string, error) {
 	}
 	if l.SignupClosed {
 		out = append(out, wikijson.Field{Key: "signupClosed", Value: true})
+	}
+	if len(l.Sanctions) > 0 {
+		list := make(wikijson.Array, 0, len(l.Sanctions))
+		for _, one := range l.Sanctions {
+			var until any
+			if one.Until != nil {
+				until = one.Until.UTC().Format(time.RFC3339)
+			}
+			list = append(list, wikijson.Object{
+				{Key: "kind", Value: one.Kind},
+				{Key: "until", Value: until},
+				{Key: "reason", Value: one.Reason},
+				{Key: "setAt", Value: one.SetAt.UTC().Format(time.RFC3339)},
+			})
+		}
+		out = append(out, wikijson.Field{Key: "sanctions", Value: list})
 	}
 	return wikijson.Marshal(out)
 }
