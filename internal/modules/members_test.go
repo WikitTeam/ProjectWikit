@@ -83,7 +83,7 @@ func TestMembersDefaultsToOneHundredPerPage(t *testing.T) {
 	data := &memberData{all: someMembers(150)}
 	env := membersEnv(t, data)
 
-	if _, err := renderMembers(env, nil, "%%number%%"); err != nil {
+	if _, err := renderMembers(env, nil, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if data.limit != 100 {
@@ -95,7 +95,7 @@ func TestMembersPerPageParam(t *testing.T) {
 	data := &memberData{all: someMembers(150)}
 	env := membersEnv(t, data)
 
-	if _, err := renderMembers(env, map[string]string{"perpage": "25"}, "%%number%%"); err != nil {
+	if _, err := renderMembers(env, map[string]string{"perpage": "25"}, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if data.limit != 25 {
@@ -107,7 +107,7 @@ func TestMembersPerPageIsCapped(t *testing.T) {
 	data := &memberData{all: someMembers(10)}
 	env := membersEnv(t, data)
 
-	if _, err := renderMembers(env, map[string]string{"perpage": "9000"}, "%%number%%"); err != nil {
+	if _, err := renderMembers(env, map[string]string{"perpage": "9000"}, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if data.limit != listpages.MaxPerPage {
@@ -119,7 +119,7 @@ func TestMembersFiltersByRole(t *testing.T) {
 	data := &memberData{all: someMembers(3), role: &roles.Role{ID: 42, Slug: "staff"}}
 	env := membersEnv(t, data)
 
-	if _, err := renderMembers(env, map[string]string{"role": "staff"}, "%%number%%"); err != nil {
+	if _, err := renderMembers(env, map[string]string{"role": "staff"}, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if data.lastRole == nil || *data.lastRole != 42 {
@@ -131,7 +131,7 @@ func TestMembersReportsAnUnknownRole(t *testing.T) {
 	data := &memberData{all: someMembers(3), roleErr: db.ErrNotFound}
 	env := membersEnv(t, data)
 
-	_, err := renderMembers(env, map[string]string{"role": "nope"}, "%%number%%")
+	_, err := renderMembers(env, map[string]string{"role": "nope"}, "%%id%%")
 	var moduleErr *module.Error
 	if !asModuleError(err, &moduleErr) {
 		t.Fatalf("renderMembers() err = %v, want a module error", err)
@@ -171,12 +171,12 @@ func TestMembersOrdersByUserNumber(t *testing.T) {
 	data := &memberData{all: someMembers(3)}
 	env := membersEnv(t, data)
 
-	got, err := renderMembers(env, nil, "%%number%%")
+	got, err := renderMembers(env, nil, "%%id%%")
 	if err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if want := "1\n2\n3"; !strings.Contains(got, want) {
-		t.Errorf("renderMembers(%%%%number%%%%) = %q, want it to contain %q", got, want)
+		t.Errorf("renderMembers(%%%%id%%%%) = %q, want it to contain %q", got, want)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestMembersHasNoPagerOnASinglePage(t *testing.T) {
 	data := &memberData{all: someMembers(3)}
 	env := membersEnv(t, data)
 
-	got, err := renderMembers(env, nil, "%%number%%")
+	got, err := renderMembers(env, nil, "%%id%%")
 	if err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
@@ -198,7 +198,7 @@ func TestMembersPagerLinksToTheHostPage(t *testing.T) {
 	env := membersEnv(t, data)
 	env.Page = page.NewContext(&db.Article{Category: "_default", Name: "roster"}, nil, nil, nil)
 
-	got, err := renderMembers(env, nil, "%%number%%")
+	got, err := renderMembers(env, nil, "%%id%%")
 	if err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
@@ -221,7 +221,7 @@ func TestMembersHeaderAndFooter(t *testing.T) {
 
 func TestMembersListsThisSiteByDefault(t *testing.T) {
 	data := &memberData{all: someMembers(3)}
-	if _, err := renderMembers(membersEnv(t, data), nil, "%%number%%"); err != nil {
+	if _, err := renderMembers(membersEnv(t, data), nil, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if data.lastAll {
@@ -231,7 +231,7 @@ func TestMembersListsThisSiteByDefault(t *testing.T) {
 
 func TestMembersAllListsTheInstance(t *testing.T) {
 	data := &memberData{all: someMembers(3)}
-	if _, err := renderMembers(membersEnv(t, data), map[string]string{"all": "true"}, "%%number%%"); err != nil {
+	if _, err := renderMembers(membersEnv(t, data), map[string]string{"all": "true"}, "%%id%%"); err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
 	if !data.lastAll {

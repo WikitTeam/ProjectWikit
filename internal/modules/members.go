@@ -110,7 +110,7 @@ func memberRow(env module.Env, body string, m db.Member, index, total int, chips
 			return token, true
 		case "time":
 			return memberJoined(m.JoinedAt), true
-		case "number":
+		case "id", "number":
 			return strconv.FormatInt(m.ID, 10), true
 		case "name":
 			return m.Username, true
