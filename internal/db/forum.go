@@ -123,7 +123,7 @@ func (d *DB) ForumCategories(ctx context.Context, siteID int64) ([]ForumCategory
 }
 
 var qForumCategoryCounts = register("ForumCategoryCounts", `
-SELECT (SELECT count(*) FROM web_forumthread WHERE category_id = $1),
+SELECT (SELECT count(*) FROM web_forumthread WHERE category_id = $1 AND `+threadShown+`),
        (SELECT count(*) FROM web_forumpost p
         JOIN web_forumthread t ON t.id = p.thread_id
         WHERE t.category_id = $1)`)
@@ -139,7 +139,7 @@ func (d *DB) ForumCategoryCounts(ctx context.Context, categoryID int64) (ForumCo
 // A category marked for comments counts every article's thread, whichever
 // category the reader is looking at.
 var qForumCommentCounts = register("ForumCommentCounts", `
-SELECT (SELECT count(*) FROM web_forumthread WHERE site_id = $1 AND article_id IS NOT NULL),
+SELECT (SELECT count(*) FROM web_forumthread WHERE site_id = $1 AND article_id IS NOT NULL AND `+threadShown+`),
        (SELECT count(*) FROM web_forumpost p
         JOIN web_forumthread t ON t.id = p.thread_id
         WHERE t.site_id = $1 AND t.article_id IS NOT NULL)`)
@@ -212,31 +212,35 @@ const (
 
 const forumThreadColumns = `id, name, description, category_id, article_id, author_id, is_pinned, is_locked, created_at`
 
+// Opening a page's discussion makes its thread, so one nobody has posted in
+// yet stays out of every listing.
+const threadShown = `(article_id IS NULL OR EXISTS (SELECT 1 FROM web_forumpost p WHERE p.thread_id = web_forumthread.id))`
+
 var qForumThreadsByReply = register("ForumThreadsByReply", `
 SELECT `+forumThreadColumns+`
 FROM web_forumthread
-WHERE category_id = $1
+WHERE category_id = $1 AND `+threadShown+`
 ORDER BY is_pinned DESC, updated_at DESC
 OFFSET $2 LIMIT $3`)
 
 var qForumThreadsByStart = register("ForumThreadsByStart", `
 SELECT `+forumThreadColumns+`
 FROM web_forumthread
-WHERE category_id = $1
+WHERE category_id = $1 AND `+threadShown+`
 ORDER BY is_pinned DESC, created_at DESC
 OFFSET $2 LIMIT $3`)
 
 var qForumCommentThreadsByReply = register("ForumCommentThreadsByReply", `
 SELECT `+forumThreadColumns+`
 FROM web_forumthread
-WHERE site_id = $1 AND article_id IS NOT NULL
+WHERE site_id = $1 AND article_id IS NOT NULL AND `+threadShown+`
 ORDER BY is_pinned DESC, updated_at DESC
 OFFSET $2 LIMIT $3`)
 
 var qForumCommentThreadsByStart = register("ForumCommentThreadsByStart", `
 SELECT `+forumThreadColumns+`
 FROM web_forumthread
-WHERE site_id = $1 AND article_id IS NOT NULL
+WHERE site_id = $1 AND article_id IS NOT NULL AND `+threadShown+`
 ORDER BY is_pinned DESC, created_at DESC
 OFFSET $2 LIMIT $3`)
 
@@ -280,7 +284,7 @@ func (d *DB) scanThreads(ctx context.Context, sql string, args ...any) ([]ForumT
 var qForumThreadsInCategories = register("ForumThreadsInCategories", `
 SELECT `+forumThreadColumns+`
 FROM web_forumthread
-WHERE category_id = ANY($1)
+WHERE category_id = ANY($1) AND `+threadShown+`
 ORDER BY created_at DESC, id DESC
 OFFSET $2 LIMIT $3`)
 
