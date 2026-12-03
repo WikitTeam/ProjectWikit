@@ -96,7 +96,9 @@ func TestClaimTarget(t *testing.T) {
 	tests := []struct {
 		display, typed, want string
 	}{
-		{"AshlyS_M", "ashlys_m", "AshlyS_M"},
+		{"AshlyS_M", "ashlys_m", "ashlys_m"},
+		{"AshlyS_M", "ashlys-m", "AshlyS_M"},
+		{"the-Outliers", "the Outliers", "the Outliers"},
 		{"", "zjm20071212", "zjm20071212"},
 	}
 	for _, tt := range tests {

@@ -426,10 +426,12 @@ func (h *SignupHandler) sendCode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// Wikidot looks users up by screen name. A name typed in that form is trusted
+// over the stored display name, which an import may have recorded wrong.
 func claimTarget(user *db.User, typed, site string) ClaimTarget {
-	name := user.DisplayName
-	if name == "" {
-		name = typed
+	name := typed
+	if user.DisplayName != "" && typed == wikidot.CanonicalizeUsername(typed) {
+		name = user.DisplayName
 	}
 	return ClaimTarget{UserID: user.ID, Name: name, Site: site}
 }
