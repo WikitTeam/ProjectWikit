@@ -3,7 +3,6 @@ package modules
 import (
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/listpages"
@@ -109,7 +108,9 @@ func memberRow(env module.Env, body string, m db.Member, index, total int, chips
 			}
 			return token, true
 		case "time":
-			return memberJoined(m.JoinedAt), true
+			token := joinedToken(index)
+			chips[token] = renderDate(env, m.JoinedAt)
+			return token, true
 		case "id", "number":
 			return strconv.FormatInt(m.ID, 10), true
 		case "name":
@@ -126,9 +127,7 @@ func memberRow(env module.Env, body string, m db.Member, index, total int, chips
 	return filled, chipErr
 }
 
-func memberJoined(at time.Time) string {
-	return "[[date " + strconv.FormatInt(at.Unix(), 10) + "]]"
-}
+func joinedToken(i int) string { return "pwikitjoined" + strconv.Itoa(i) + "stamp" }
 
 func membersPerPage(params map[string]string) int {
 	raw, ok := params["perpage"]

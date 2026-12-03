@@ -736,7 +736,7 @@ func initial(name string) string {
 func (v profileView) ODate(at time.Time) string {
 	return `<span class="odate w-date" data-timestamp="` +
 		strconv.FormatInt(at.Unix(), 10) + `000" data-format="` +
-		escape.HTML(v.T("profile.date-format-js")) + `" style="display: inline">` +
+		escape.HTML(v.T("profile.date-format-js")) + `" style="display: inline" data-ago-tip>` +
 		escape.HTML(v.date(at)) + `</span>`
 }
 

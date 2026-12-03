@@ -162,7 +162,10 @@ func TestMembersTimeIsTheJoinDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("renderMembers() err = %v, want nil", err)
 	}
-	if want := "[[date 1700000000]]"; !strings.Contains(got, want) {
+	if want := `data-timestamp="1700000000000"`; !strings.Contains(got, want) {
+		t.Errorf("renderMembers(%%%%time%%%%) = %q, want it to contain %q", got, want)
+	}
+	if want := "data-ago-tip"; !strings.Contains(got, want) {
 		t.Errorf("renderMembers(%%%%time%%%%) = %q, want it to contain %q", got, want)
 	}
 }

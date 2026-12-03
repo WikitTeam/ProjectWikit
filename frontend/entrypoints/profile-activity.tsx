@@ -3,6 +3,7 @@ import { t } from '~util/i18n'
 import Loader from '~util/loader'
 import { renderTo, unmountFromRoot } from '~util/react-render-into'
 import RatingTrend from '../articles/rating-trend'
+import { attachAgoHovertip } from '../util/ago-hovertip'
 
 interface DayItem {
   kind: 'edit' | 'vote' | 'post'
@@ -10,6 +11,7 @@ interface DayItem {
   url: string
   site: string
   at: string
+  stamp: number
   note?: string
 }
 
@@ -116,7 +118,9 @@ export function attachProfileActivity() {
       link.title = item.site ? `${item.title} (${item.site})` : item.title
       row.append(link)
       row.append(el('span', 'note', item.note || ''))
-      row.append(el('time', undefined, item.at))
+      const when = el('time', undefined, item.at)
+      attachAgoHovertip(when, new Date(item.stamp))
+      row.append(when)
       list.append(row)
     }
     const parts: HTMLElement[] = [head, list]

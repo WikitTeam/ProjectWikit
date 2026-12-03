@@ -26,6 +26,7 @@ type dayItem struct {
 	URL   string `json:"url"`
 	Site  string `json:"site"`
 	At    string `json:"at"`
+	Stamp int64  `json:"stamp"`
 	Note  string `json:"note,omitempty"`
 	at    time.Time
 }
@@ -126,6 +127,7 @@ func (h *Handler) day(r *http.Request, name string) ([]dayItem, error) {
 	sort.SliceStable(out, func(i, j int) bool { return out[i].at.After(out[j].at) })
 	for i := range out {
 		out[i].At = out[i].at.In(zone).Format("15:04")
+		out[i].Stamp = out[i].at.UnixMilli()
 	}
 	if out == nil {
 		out = []dayItem{}
