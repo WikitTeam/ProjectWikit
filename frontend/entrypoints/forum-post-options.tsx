@@ -59,6 +59,10 @@ const ForumPostOptions: React.FC<Props> = ({
   const [revisionsOpen, setRevisionsOpen] = useState(false)
   const [currentRevision, setCurrentRevision] = useState('')
   const [revisions, setRevisions] = useState<Array<ForumPostVersion>>([])
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const postLink = `${window.location.origin}/forum/t-${threadId}#post-${postId}`
 
   const refSelf = useRef<HTMLElement>()
   const refPreviewTitle = useRef<HTMLElement>()
@@ -216,6 +220,25 @@ const ForumPostOptions: React.FC<Props> = ({
     setOpen(!open)
   })
 
+  const onLink = useConstCallback(e => {
+    e.preventDefault()
+    e.stopPropagation()
+    setOpen(false)
+    setCopied(false)
+    setLinkOpen(true)
+  })
+
+  const onCopyLink = useConstCallback(() => {
+    navigator.clipboard?.writeText(postLink).then(
+      () => setCopied(true),
+      () => {},
+    )
+  })
+
+  const onCloseLink = useConstCallback(() => {
+    setLinkOpen(false)
+  })
+
   const onCloseError = useConstCallback(() => {
     setDeleteError('')
   })
@@ -320,13 +343,14 @@ const ForumPostOptions: React.FC<Props> = ({
           </a>
         </strong>
       )}{' '}
-      {(canEdit || canDelete) && (
-        <a href="#" className="btn btn-default btn-small btn-sm" onClick={onToggle}>
-          {t('forum-post-options.options')}
-        </a>
-      )}
+      <a href="#" className="btn btn-default btn-small btn-sm" onClick={onToggle}>
+        {t('forum-post-options.options')}
+      </a>
       {open && (
         <div className="options">
+          <a href="#" className="btn btn-default btn-small btn-sm" onClick={onLink}>
+            {t('forum-post-options.post-link')}
+          </a>{' '}
           {canEdit && (
             <a href="#" className="btn btn-default btn-small btn-sm" onClick={onEdit}>
               {t('forum-post-options.edit')}
@@ -338,6 +362,19 @@ const ForumPostOptions: React.FC<Props> = ({
             </a>
           )}
         </div>
+      )}
+      {linkOpen && (
+        <WikidotModal
+          buttons={[
+            { title: copied ? t('forum-post-options.link-copied') : t('forum-post-options.copy-link'), onClick: onCopyLink },
+            { title: t('forum-post-options.close-link'), onClick: onCloseLink },
+          ]}
+        >
+          <p>{t('forum-post-options.post-link-is')}</p>
+          <p>
+            <strong>{postLink}</strong>
+          </p>
+        </WikidotModal>
       )}
       {isReplying && (
         <div className="post-container">

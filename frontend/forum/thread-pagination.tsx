@@ -8,6 +8,15 @@ import { showErrorModal } from '../util/wikidot-modal'
 // this code is brainless self-plagiarism off ListPages pagination, but with different module parameters
 // page switching is made differently (no node self-replace) because this does not work nicely with history/state.
 
+function revealPost(postId: string) {
+  const post = document.getElementById(`post-${postId}`)
+  if (!post) {
+    return false
+  }
+  post.scrollIntoView({ block: 'start' })
+  return true
+}
+
 interface SwitchPageConfig {
   page?: string
   postId?: string
@@ -86,6 +95,9 @@ export function makeForumThread(node: HTMLElement) {
       const newNode = tmp.firstElementChild as HTMLElement
       node.innerHTML = newNode.innerHTML
       setupPageSwitch()
+      if (config.postId !== undefined) {
+        revealPost(config.postId)
+      }
       // rewrite URL so that users can easily copy-paste specific thread page from the address bar
       let newUrl
       if (!config.isFromHistory) {
@@ -117,8 +129,10 @@ export function makeForumThread(node: HTMLElement) {
 
   window.addEventListener('hashchange', () => {
     if (window.location.hash.startsWith('#post-')) {
-      // navigate to different post; ignore page
-      switchPage(null, { postId: window.location.hash.substring(6) })
+      const postId = window.location.hash.substring(6)
+      if (!revealPost(postId)) {
+        switchPage(null, { postId })
+      }
     }
   })
 
