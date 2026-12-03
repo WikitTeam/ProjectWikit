@@ -799,6 +799,8 @@
   "ip-banned-title": "Action not allowed",
   "language-name": "English",
   "login.error-credentials": "Incorrect username or password. Try again.",
+  "login.error-inactive": "This account has been disabled.",
+  "login.error-inactive-until": "This account has been disabled until {when}.",
   "login.forgot": "Forgot password",
   "login.no-account": "Don't have an account?",
   "login.password": "Password",

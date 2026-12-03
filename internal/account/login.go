@@ -15,6 +15,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/session"
 	"github.com/WikitTeam/ProjectWikit/internal/shell"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
+	"github.com/WikitTeam/ProjectWikit/internal/timezone"
 	"github.com/WikitTeam/ProjectWikit/internal/wikidot"
 )
 
@@ -64,14 +65,18 @@ func (h *LoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		form.Username = r.PostFormValue("username")
 
 		user, err := h.authenticate(ctx, form.Username, r.PostFormValue("password"))
-		if err != nil {
+		var off *inactiveError
+		if errors.As(err, &off) {
+			form.Error = inactiveMessage(ctx, loc, off.until)
+			user, err = nil, nil
+		} else if err != nil {
 			h.deps.logger().Error("authenticate", "err", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}
-		if user == nil {
+		if user == nil && form.Error == "" {
 			form.Error = loc.T("login.error-credentials")
-		} else {
+		} else if user != nil {
 			if err := h.deps.signIn(ctx, w, r, user); err != nil {
 				h.deps.logger().Error("sign in", "user", user.ID, "err", err)
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -119,8 +124,9 @@ func (h *LoginHandler) authenticate(ctx context.Context, name, plain string) (*d
 	if err != nil || !ok {
 		return nil, nil
 	}
+	// Only someone holding the password learns the account is switched off.
 	if !user.ActiveAt(time.Now()) {
-		return nil, nil
+		return nil, &inactiveError{until: user.InactiveUntil}
 	}
 	if password.NeedsRehash(hash) {
 		fresh, err := password.Hash(plain)
@@ -132,6 +138,20 @@ func (h *LoginHandler) authenticate(ctx context.Context, name, plain string) (*d
 		}
 	}
 	return user, nil
+}
+
+type inactiveError struct {
+	until *time.Time
+}
+
+func (e *inactiveError) Error() string { return "account: the account is switched off" }
+
+func inactiveMessage(ctx context.Context, loc *i18n.Localizer, until *time.Time) string {
+	if until == nil {
+		return loc.T("login.error-inactive")
+	}
+	local := until.In(site.Zone(ctx))
+	return loc.T("login.error-inactive-until", "when", timezone.Label(local)+" "+local.Format("2006-01-02 15:04"))
 }
 
 func (h *LoginHandler) lookup(ctx context.Context, name string) (*db.User, string, error) {
