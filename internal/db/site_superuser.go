@@ -43,6 +43,17 @@ func (d *DB) SiteSuperusers(ctx context.Context, siteID int64, among []int64) (m
 	return out, rows.Err()
 }
 
+var qSiteSuperuserCount = register("SiteSuperuserCount", `
+SELECT count(*) FROM pwikit_site_superuser WHERE site_id = $1`)
+
+func (d *DB) SiteSuperuserCount(ctx context.Context, siteID int64) (int, error) {
+	var n int
+	if err := d.pool.QueryRow(ctx, qSiteSuperuserCount, siteID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count site superusers of %d: %w", siteID, err)
+	}
+	return n, nil
+}
+
 var (
 	qGrantSiteSuperuser = register("GrantSiteSuperuser", `
 INSERT INTO pwikit_site_superuser (site_id, user_id, granted_by_id, granted_at)

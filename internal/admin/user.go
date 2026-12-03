@@ -210,42 +210,55 @@ func (h *Handler) userForm(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if err != nil {
 		return err
 	}
+	self := mine != nil && mine.ID == row.ID
+	lastSuper, err := h.lastSuperuser(ctx, row.IsSuperuser)
+	if err != nil {
+		return err
+	}
+	lastSiteSuper, err := h.lastSiteSuperuser(ctx, row.SiteSuperuser)
+	if err != nil {
+		return err
+	}
+	loseAdmin := self && !mine.IsSuperuser && !holdsStaff(roleList, row.Roles)
 	return h.page(w, r, loc, loc.T("admin.users"), "user_form.html", map[string]any{
-		"User":         row,
-		"Fields":       fields,
-		"Links":        links,
-		"Platforms":    platformChoices(loc),
-		"MaxLinks":     social.MaxLinks,
-		"Now":          time.Now(),
-		"Zone":         site.Zone(ctx),
-		"ZoneName":     site.Zone(ctx).String(),
-		"Roles":        choices,
-		"Held":         row.Roles,
-		"MaySetRoles":  h.maySetRoles(mine, here, granted, row),
-		"Sanctions":    sanctionList,
-		"MaySanction":  len(sanctionList) > 0,
-		"LockSelf":     mine != nil && !here && mine.ID == row.ID && holdsStaff(roleList, row.Roles),
-		"MayAccount":   mine != nil && mine.IsSuperuser,
-		"ResetVotes":   Prefix + userSlug + "/" + rest + "/" + actionResetVote,
-		"MayReset":     lower && granted.Has(perms.ResetMemberVotes),
-		"MayActivate":  row.Unclaimed && granted.Has(perms.InviteMembers),
-		"Activity":     Prefix + userSlug + "/" + rest + "/" + actionActivity,
-		"Activate":     Prefix + userSlug + "/" + rest + "/" + actionActivate,
-		"MaySuper":     mine != nil && mine.IsSuperuser,
-		"MaySiteSuper": here && !row.IsSuperuser,
-		"DropSelf":     mine != nil && !mine.IsSuperuser && mine.ID == row.ID && !holdsStaff(roleList, row.Roles),
-		"Hold":         hold,
-		"HoldDays":     int(account.HoldPeriod / (24 * time.Hour)),
-		"Done":         userDone(loc, r.URL.Query().Get("said")),
-		"SeeEmail":     sensitive,
-		"SeeKey":       sensitive || (row.BotOfSite && granted.Has(perms.ManageBots)),
-		"LastLogin":    lastLogin,
-		"LastAddress":  lastAddress,
-		"CSRF":         csrf.Issue(w, r),
-		"Error":        problem,
-		"Action":       Prefix + userSlug + "/" + rest,
-		"Back":         Prefix + userSlug + "/",
-		"Access":       h.accessHref(ctx, "?user="+url.QueryEscape(row.Username)),
+		"User":           row,
+		"Fields":         fields,
+		"Links":          links,
+		"Platforms":      platformChoices(loc),
+		"MaxLinks":       social.MaxLinks,
+		"Now":            time.Now(),
+		"Zone":           site.Zone(ctx),
+		"ZoneName":       site.Zone(ctx).String(),
+		"Roles":          choices,
+		"Held":           row.Roles,
+		"MaySetRoles":    h.maySetRoles(mine, here, granted, row),
+		"Sanctions":      sanctionList,
+		"MaySanction":    len(sanctionList) > 0,
+		"LockSelf":       mine != nil && !here && mine.ID == row.ID && holdsStaff(roleList, row.Roles),
+		"MayAccount":     mine != nil && mine.IsSuperuser,
+		"ResetVotes":     Prefix + userSlug + "/" + rest + "/" + actionResetVote,
+		"MayReset":       lower && granted.Has(perms.ResetMemberVotes),
+		"MayActivate":    row.Unclaimed && granted.Has(perms.InviteMembers),
+		"Activity":       Prefix + userSlug + "/" + rest + "/" + actionActivity,
+		"Activate":       Prefix + userSlug + "/" + rest + "/" + actionActivate,
+		"MaySuper":       mine != nil && mine.IsSuperuser,
+		"MaySiteSuper":   here && !row.IsSuperuser,
+		"SuperOff":       superuserOff(self, lastSuper),
+		"SuperAgain":     lastSuper,
+		"SiteSuperOff":   siteSuperuserOff(self, loseAdmin, lastSiteSuper),
+		"SiteSuperAgain": lastSiteSuper,
+		"Hold":           hold,
+		"HoldDays":       int(account.HoldPeriod / (24 * time.Hour)),
+		"Done":           userDone(loc, r.URL.Query().Get("said")),
+		"SeeEmail":       sensitive,
+		"SeeKey":         sensitive || (row.BotOfSite && granted.Has(perms.ManageBots)),
+		"LastLogin":      lastLogin,
+		"LastAddress":    lastAddress,
+		"CSRF":           csrf.Issue(w, r),
+		"Error":          problem,
+		"Action":         Prefix + userSlug + "/" + rest,
+		"Back":           Prefix + userSlug + "/",
+		"Access":         h.accessHref(ctx, "?user="+url.QueryEscape(row.Username)),
 	})
 }
 
@@ -453,6 +466,46 @@ func (h *Handler) accounts() account.Deps {
 func seesSensitive(ctx context.Context) bool {
 	mine := auth.FromContext(ctx)
 	return mine != nil && mine.IsSuperuser && mine.ActiveAt(time.Now())
+}
+
+func (h *Handler) lastSuperuser(ctx context.Context, holds bool) (bool, error) {
+	if !holds {
+		return false, nil
+	}
+	n, err := h.deps.DB.SuperuserCount(ctx)
+	return n <= 1, err
+}
+
+func (h *Handler) lastSiteSuperuser(ctx context.Context, holds bool) (bool, error) {
+	if !holds {
+		return false, nil
+	}
+	n, err := h.deps.DB.SiteSuperuserCount(ctx, siteID(ctx))
+	return n <= 1, err
+}
+
+func superuserOff(self, last bool) string {
+	switch {
+	case self && last:
+		return "admin.confirm-lose-last-superuser"
+	case self:
+		return "admin.confirm-drop-own-superuser"
+	}
+	return ""
+}
+
+func siteSuperuserOff(self, loseAdmin, last bool) string {
+	switch {
+	case loseAdmin && last:
+		return "admin.confirm-lose-last-site-superuser"
+	case loseAdmin:
+		return "admin.confirm-lose-admin"
+	case self && last:
+		return "admin.confirm-drop-last-own-site-superuser"
+	case last:
+		return "admin.confirm-last-site-superuser"
+	}
+	return ""
 }
 
 func (h *Handler) superHere(ctx context.Context) (bool, error) {

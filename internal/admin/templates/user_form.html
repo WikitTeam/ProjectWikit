@@ -111,7 +111,7 @@
           <span class="hint">{{t "admin.h-until"}}</span>
         </div>
       </div>
-      {{template "row_check" dict "n" "is_superuser" "k" "admin.f-superuser" "l" "admin.l-superuser" "v" .User.IsSuperuser "c" "admin.confirm-superuser"}}
+      {{template "row_check" dict "n" "is_superuser" "k" "admin.f-superuser" "l" "admin.l-superuser" "v" .User.IsSuperuser "c" "admin.confirm-superuser" "off" .SuperOff "again" .SuperAgain}}
     </div>
   </div>
   {{end}}
@@ -124,7 +124,7 @@
       <div class="control-group">
         <span class="control-label">{{t "admin.f-site-superuser"}}</span>
         <div class="controls">
-          <label class="checkbox"><input type="checkbox" name="site_superuser" value="1"{{if .User.SiteSuperuser}} checked{{end}} data-confirm="{{t "admin.confirm-site-superuser"}}"{{if .DropSelf}} data-confirm-off="{{t "admin.confirm-lose-admin"}}"{{end}} data-confirm-ok="{{t "admin.confirm-ok"}}" data-confirm-cancel="{{t "admin.cancel"}}"> {{t "admin.l-site-superuser"}}</label>
+          <label class="checkbox"><input type="checkbox" name="site_superuser" value="1"{{if .User.SiteSuperuser}} checked{{end}} data-confirm="{{t "admin.confirm-site-superuser"}}"{{if .SiteSuperOff}} data-confirm-off="{{t .SiteSuperOff}}"{{end}}{{if .SiteSuperAgain}} data-confirm-again="{{t "admin.confirm-drop-again"}}"{{end}} data-confirm-ok="{{t "admin.confirm-ok"}}" data-confirm-cancel="{{t "admin.cancel"}}"> {{t "admin.l-site-superuser"}}</label>
         </div>
       </div>
       {{end}}
