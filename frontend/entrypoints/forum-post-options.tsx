@@ -61,6 +61,7 @@ const ForumPostOptions: React.FC<Props> = ({
   const [revisions, setRevisions] = useState<Array<ForumPostVersion>>([])
   const [linkOpen, setLinkOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const postLink = `${window.location.origin}/forum/t-${threadId}#post-${postId}`
 
@@ -188,7 +189,16 @@ const ForumPostOptions: React.FC<Props> = ({
   const onDelete = useConstCallback(e => {
     e.preventDefault()
     e.stopPropagation()
+    setOpen(false)
+    setConfirmDelete(true)
+  })
 
+  const onCancelDelete = useConstCallback(() => {
+    setConfirmDelete(false)
+  })
+
+  const onConfirmDelete = useConstCallback(() => {
+    setConfirmDelete(false)
     deleteForumPost(postId)
       .then(() => {
         // successful deletion. reflect the changes (drop the current post / tree)
@@ -329,6 +339,16 @@ const ForumPostOptions: React.FC<Props> = ({
         </div>
       )}
       <div style={{ display: 'none' }} ref={r => (refSelf.current = r?.parentElement ?? undefined)} />
+      {confirmDelete && (
+        <WikidotModal
+          buttons={[
+            { title: t('forum-post-options.delete'), onClick: onConfirmDelete, type: 'danger' },
+            { title: t('forum-post-options.cancel'), onClick: onCancelDelete },
+          ]}
+        >
+          <p>{t('forum-post-options.delete-confirm')}</p>
+        </WikidotModal>
+      )}
       {deleteError && (
         <WikidotModal buttons={[{ title: t('forum-post-options.error-dismiss'), onClick: onCloseError }]} isError>
           <p>
