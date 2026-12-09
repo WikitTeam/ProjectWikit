@@ -139,6 +139,9 @@ func (v *Vars) Lookup(name string) (string, bool) {
 	if format, ok := strings.CutPrefix(name, "updated_at|"); ok {
 		return dateWithFormat(v.article.UpdatedAt.Unix(), format), true
 	}
+	if format, ok := strings.CutPrefix(name, "commented_at|"); ok {
+		return v.commentedAt(format)
+	}
 	if prefix, ok := strings.CutPrefix(name, "tags_linked|"); ok {
 		return v.tagLinks(visibleTags, prefix)
 	}
@@ -631,15 +634,30 @@ func (v *Vars) editorField(of func(*db.User) string) (string, bool) {
 
 // A page nobody has commented on answers empty rather than staying unresolved,
 // so a listing template does not show the variable name back to the reader.
-func (v *Vars) commentVar(name string) (string, bool) {
+func (v *Vars) lastComment() (*Comment, bool) {
 	if !v.commentDone {
 		comment, err := v.src.LastComment(v.article.ID)
 		if err != nil {
-			return "", v.notFoundOrFail(err)
+			return nil, v.notFoundOrFail(err)
 		}
 		v.comment, v.commentDone = comment, true
 	}
-	c := v.comment
+	return v.comment, true
+}
+
+func (v *Vars) commentedAt(format string) (string, bool) {
+	c, ok := v.lastComment()
+	if !ok || c == nil {
+		return "", ok
+	}
+	return dateWithFormat(c.At.Unix(), format), true
+}
+
+func (v *Vars) commentVar(name string) (string, bool) {
+	c, ok := v.lastComment()
+	if !ok {
+		return "", false
+	}
 	if c == nil {
 		return "", true
 	}
@@ -730,7 +748,7 @@ func (v *Vars) formattedRating() (string, bool) {
 	}
 	switch mode {
 	case RatingModeUpDown:
-		return fmt.Sprintf("%+d", int(votes.Sum)), true
+		return strconv.Itoa(int(votes.Sum)), true
 	case RatingModeStars:
 		if votes.Count == 0 {
 			return "—", true

@@ -175,6 +175,13 @@ func TestParseRangeDotAndFullNameDotMeanTheSame(t *testing.T) {
 	}
 }
 
+func TestParseFullNameEqualsIsTheOwnPage(t *testing.T) {
+	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "="})
+	if !q.HasOnly || q.Only.ID != 7 {
+		t.Errorf("Parse(fullname==).Only = %+v, want article 7", q.Only)
+	}
+}
+
 func TestParseFullName(t *testing.T) {
 	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "main"})
 	if !q.HasFullName || q.FullName != "main" {

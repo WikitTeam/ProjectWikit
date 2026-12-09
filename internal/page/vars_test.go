@@ -364,6 +364,7 @@ func TestLookupLastComment(t *testing.T) {
 
 	tests := []struct{ name, want string }{
 		{"commented_at", "[[date 1750000000]]"},
+		{"commented_at|%y-%m-%d", `[[date 1750000000 format="%y-%m-%d"]]`},
 		{"commented_by", "Kain Pathos Crow"},
 		{"commented_by_unix", "kain-pathos-crow"},
 		{"commented_by_id", "12"},
@@ -389,6 +390,14 @@ func TestLookupLastCommentOnAPageWithNone(t *testing.T) {
 	}
 	if got != "" {
 		t.Errorf("Lookup(\"commented_by\") = %q, want %q", got, "")
+	}
+}
+
+func TestLookupCommentedAtWithFormatOnAPageWithNone(t *testing.T) {
+	v := NewVars(testArticle(), nil, newFakeSource(), nil)
+	got, ok := v.Lookup("commented_at|%y")
+	if !ok || got != "" {
+		t.Errorf("Lookup(\"commented_at|%%y\") = %q, %v, want \"\", true", got, ok)
 	}
 }
 
@@ -629,8 +638,8 @@ func TestLookupRatingUpDown(t *testing.T) {
 		sum  float64
 		want string
 	}{
-		{3, "+3"},
-		{0, "+0"},
+		{3, "3"},
+		{0, "0"},
 		{-2, "-2"},
 	}
 	for _, tt := range tests {
@@ -688,7 +697,7 @@ func TestRatingModeCategoryOverridesSite(t *testing.T) {
 	v := NewVars(testArticle(), nil, src, nil)
 
 	got, _ := v.Lookup("rating")
-	if want := "+5"; got != want {
+	if want := "5"; got != want {
 		t.Errorf("Lookup(\"rating\") = %q, want %q", got, want)
 	}
 }

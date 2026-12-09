@@ -125,7 +125,7 @@ func (p *parser) fail(err error) {
 }
 
 func (p *parser) parseSinglePage() bool {
-	if p.get("name") == "." || p.get("range") == "." || p.get("fullname") == "." {
+	if p.get("name") == "." || p.get("range") == "." || p.get("fullname") == "." || p.get("fullname") == "=" {
 		if p.article != nil {
 			p.out.Only, p.out.HasOnly = p.article, true
 		} else {
