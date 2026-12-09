@@ -686,6 +686,7 @@
   "api-cannot-message-self": "不能给自己发私信",
   "api-cannot-report-self": "不能检举自己",
   "api-csrf-failed": "CSRF 校验失败",
+  "api-edit-conflict": "此页面在您编辑期间已被他人修改，且双方修改了同一处。请逐处选择要保留的内容后再保存。",
   "api-email-taken": "该邮箱已被其他用户使用",
   "api-empty-message": "消息内容不能为空",
   "api-file-exists": "同名文件已存在",

@@ -4,14 +4,38 @@ import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { t } from '~util/i18n'
-import { ArticleFormField, buildArticleFormSource, createArticle, fetchArticle, fetchArticleForm, updateArticle } from '../api/articles'
+import Trans from '~util/trans'
+import {
+  ArticleFormField,
+  buildArticleFormSource,
+  createArticle,
+  fetchArticle,
+  fetchArticleForm,
+  fetchEditors,
+  leaveEditing,
+  markEditing,
+  ArticleEditor as OtherEditor,
+  updateArticle,
+} from '../api/articles'
 import { makePreview } from '../api/preview'
+import { UserData } from '../api/user'
 import EditorToolbar, { monacoTarget, textareaTarget } from '../components/editor-toolbar'
 import useConstCallback from '../util/const-callback'
 import Loader from '../util/loader'
 import { removeMessage, showPreviewMessage } from '../util/wikidot-message'
 import WikidotModal from '../util/wikidot-modal'
 import ArticleFormFields, { formInitialValues } from './article-form-fields'
+import EditConflict, {
+  conflictChoiceLabel,
+  conflictChoices,
+  ConflictHeads,
+  EditConflictData,
+  findConflicts,
+  leftoverMarkers,
+  markConflicts,
+  resolveConflict,
+  UserList,
+} from './edit-conflict'
 
 interface Props {
   pageId: string
@@ -62,7 +86,44 @@ function getElement(e?: HTMLElement | (() => HTMLElement | undefined)) {
   return e
 }
 
+const idleLimit = 15 * 60 * 1000
+
+const EditorsNotice: React.FC<{ editors: OtherEditor[] }> = ({ editors }) => (
+  <>
+    {[true, false].map(changed => {
+      const users = editors.filter(one => one.changed === changed).map(one => one.user)
+      if (users.length === 0) return null
+      return (
+        <p key={String(changed)}>
+          <Trans id={changed ? 'articles.editor.editing-now' : 'articles.editor.editing-opened'}>{{ users: <UserList users={users} /> }}</Trans>
+        </p>
+      )
+    })}
+  </>
+)
+
 const Styles = styled.div`
+  .w-conflict-head-mine {
+    background: rgba(64, 200, 174, 0.5);
+  }
+  .w-conflict-head-theirs {
+    background: rgba(64, 166, 255, 0.5);
+  }
+  .w-conflict-sep {
+    background: rgba(128, 128, 128, 0.25);
+  }
+  .w-conflict-mine {
+    background: rgba(64, 200, 174, 0.2);
+  }
+  .w-conflict-theirs {
+    background: rgba(64, 166, 255, 0.2);
+  }
+  .w-editing-notice {
+    margin: 0.5em 0;
+    padding: 0.5em 1em;
+    border: 1px solid #e0c060;
+    background: #fff8dc;
+  }
   .w-required-tag {
     display: inline-flex;
     align-items: center;
@@ -128,11 +189,22 @@ const ArticleEditor: React.FC<Props> = ({
   const [previewOriginalTitle, setPreviewOriginalTitle] = useState<string>()
   const [previewOriginalTitleDisplay, setPreviewOriginalTitleDisplay] = useState<string>()
   const [previewOriginalBody, setPreviewOriginalBody] = useState<string>()
+  const [otherEditors, setOtherEditors] = useState<OtherEditor[]>([])
+  const [askToEnter, setAskToEnter] = useState<OtherEditor[]>()
+  const [entered, setEntered] = useState(false)
+  const [mergedWith, setMergedWith] = useState<UserData[]>()
+  const baseRevision = useRef<number>()
+  const loadedTitle = useRef<string>()
+  const lastActivity = useRef(Date.now())
+  const changed = useRef(false)
+  const [conflict, setConflict] = useState<EditConflictData>()
   const previewOriginalStyles = useRef<HTMLStyleElement[]>([])
   const previewStyles = useRef<HTMLStyleElement[]>([])
 
-  const editorRef = useRef(null)
-  const monacoRef = useRef(null)
+  const editorRef = useRef<any>(null)
+  const monacoRef = useRef<any>(null)
+  const conflictDecorations = useRef<any>(null)
+  const activeHeads = useRef<ConflictHeads>()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const toolbarTarget = () =>
     useAdvancedEditor ? monacoTarget(editorRef.current, monacoRef.current) : textareaTarget(textareaRef.current, onSourceChange)
@@ -166,6 +238,8 @@ const ArticleEditor: React.FC<Props> = ({
         .then(data => {
           setSource(data.source ?? '')
           setTitle(data.title ?? '')
+          baseRevision.current = data.revision
+          loadedTitle.current = data.title ?? ''
         })
         .catch(e => {
           setFatalError(true)
@@ -176,10 +250,54 @@ const ArticleEditor: React.FC<Props> = ({
         })
     }
 
+    if (!isNew) {
+      fetchEditors(pageId)
+        .then(found => {
+          if (found.length > 0) setAskToEnter(found)
+          else setEntered(true)
+        })
+        .catch(() => setEntered(true))
+    }
+
     return () => {
       window.removeEventListener('beforeunload', handleRefresh)
     }
   }, [])
+
+  useEffect(() => {
+    if (isNew || !entered) return
+    let present = false
+    const leave = () => leaveEditing(pageId)
+    const active = () => {
+      const wasIdle = Date.now() - lastActivity.current > idleLimit
+      lastActivity.current = Date.now()
+      if (wasIdle) ping()
+    }
+    const ping = () => {
+      if (Date.now() - lastActivity.current > idleLimit) {
+        if (present) leave()
+        present = false
+        return
+      }
+      present = true
+      markEditing(pageId, changed.current)
+        .then(setOtherEditors)
+        .catch(() => {})
+    }
+    ping()
+    const presence = window.setInterval(ping, 60000)
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('keydown', active)
+    window.addEventListener('pointerdown', active)
+
+    return () => {
+      window.clearInterval(presence)
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('keydown', active)
+      window.removeEventListener('pointerdown', active)
+      leave()
+    }
+  }, [entered])
 
   const handleRefresh = useConstCallback(event => {
     if (!saved) {
@@ -207,7 +325,57 @@ const ArticleEditor: React.FC<Props> = ({
         setFullScreenEditor(prevFullScreenEditor => !prevFullScreenEditor)
       },
     })
+
+    conflictDecorations.current = editor.createDecorationsCollection()
+    const command = editor.addCommand(0, (_: unknown, start: number, choice: string) => {
+      const heads = activeHeads.current
+      const block = heads && findConflicts(editor.getModel().getValue(), heads).find(one => one.start === start)
+      const target = monacoTarget(editor, monaco)
+      if (block && target) resolveConflict(target, block, choice as any)
+    })
+    const lenses = monaco.languages.registerCodeLensProvider(editor.getModel().getLanguageId(), {
+      provideCodeLenses: (model: any) => {
+        const heads = activeHeads.current
+        const blocks = model === editor.getModel() && heads ? findConflicts(model.getValue(), heads) : []
+        return {
+          lenses: blocks.flatMap(block =>
+            conflictChoices.map(choice => ({
+              range: new monaco.Range(block.start + 1, 1, block.start + 1, 1),
+              command: { id: command, title: conflictChoiceLabel(choice), arguments: [block.start, choice] },
+            })),
+          ),
+          dispose: () => {},
+        }
+      },
+    })
+    editor.onDidDispose(() => lenses.dispose())
   })
+
+  useEffect(() => {
+    activeHeads.current = conflict?.heads
+    const monaco = monacoRef.current
+    if (!conflictDecorations.current || !monaco) return
+    const line = (from: number, to: number, className: string) => ({
+      range: new monaco.Range(from + 1, 1, to + 1, 1),
+      options: { isWholeLine: true, className },
+    })
+    conflictDecorations.current.set(
+      conflict
+        ? findConflicts(source, conflict.heads).flatMap(block => [
+            line(block.start, block.start, 'w-conflict-head-mine'),
+            ...(block.sep > block.start + 1 ? [line(block.start + 1, block.sep - 1, 'w-conflict-mine')] : []),
+            line(block.sep, block.sep, 'w-conflict-sep'),
+            ...(block.end > block.sep + 1 ? [line(block.sep + 1, block.end - 1, 'w-conflict-theirs')] : []),
+            line(block.end, block.end, 'w-conflict-head-theirs'),
+          ])
+        : [],
+    )
+  }, [source, conflict])
+
+  const revealOffset = (offset: number) => {
+    const editor = editorRef.current
+    if (useAdvancedEditor && editor) editor.revealLineInCenter(editor.getModel().getPositionAt(offset).lineNumber)
+  }
 
   const currentSource = () => (formFields ? buildArticleFormSource(pageId, formValues) : Promise.resolve(source))
 
@@ -226,6 +394,15 @@ const ArticleEditor: React.FC<Props> = ({
       return
     }
 
+    const unresolved = conflict ? findConflicts(built, conflict.heads).length : 0
+    const leftover = conflict ? leftoverMarkers(built, conflict.heads) : 0
+    if (unresolved > 0 || leftover > 0) {
+      setSaving(false)
+      setFatalError(false)
+      setError(unresolved > 0 ? t('articles.editor.conflict-unresolved', { count: unresolved }) : t('articles.editor.conflict-leftover'))
+      return
+    }
+
     const tags = askTags ? Array.from(new Set([...pickedTags, ...extraTags.split(/\s+/).filter(Boolean)])) : undefined
     if (askTags) {
       const missing = requiredTags!.filter(group => !group.some(tag => tags!.includes(tag)))
@@ -239,11 +416,12 @@ const ArticleEditor: React.FC<Props> = ({
 
     const input = {
       pageId: pageId,
-      title: title,
+      title: isNew || title !== loadedTitle.current ? title : undefined,
       source: built,
       comment: comment,
       parent: pathParams?.['parent'],
       tags,
+      baseRevision: isNew ? undefined : baseRevision.current,
     }
 
     if (isNew) {
@@ -266,23 +444,40 @@ const ArticleEditor: React.FC<Props> = ({
         })
     } else {
       updateArticle(pageId, input)
-        .then(() => {
+        .then(resp => {
+          setMergedWith(resp.mergedWith)
           setSavingSuccess(true)
           setSaved(true)
-          setTimeout(() => {
-            setSavingSuccess(false)
-            window.scrollTo(window.scrollX, 0)
-            if (pathParams?.['edit']) {
-              window.location.href = `/${pageId}`
-            } else {
-              window.location.reload()
-            }
-          }, 1000)
+          setTimeout(
+            () => {
+              setSavingSuccess(false)
+              window.scrollTo(window.scrollX, 0)
+              if (pathParams?.['edit']) {
+                window.location.href = `/${pageId}`
+              } else {
+                window.location.reload()
+              }
+            },
+            resp.mergedWith ? 3000 : 1000,
+          )
         })
         .catch(e => {
           setSavingSuccess(false)
           setFatalError(false)
           setSaved(false)
+          if (e.status === 409 && Array.isArray(e.data?.conflict)) {
+            if (formFields) {
+              setError(t('articles.editor.conflict-form'))
+              return
+            }
+            baseRevision.current = e.data.revision
+            changed.current = true
+            const theirs: UserData[] = e.data.theirs ?? []
+            const marked = markConflicts(e.data.conflict, theirs)
+            setSource(marked.text)
+            setConflict({ theirs, revision: e.data.revision, heads: marked.heads })
+            return
+          }
           setError(e.error || t('common.server-unreachable'))
         })
         .finally(() => {
@@ -361,6 +556,7 @@ const ArticleEditor: React.FC<Props> = ({
   const onInputChange = useConstCallback(e => {
     const { name, value } = e.target
     if (name === 'title') {
+      changed.current = true
       setTitle(value)
     } else if (name === 'comment') {
       setComment(value)
@@ -368,10 +564,12 @@ const ArticleEditor: React.FC<Props> = ({
   })
 
   const onSourceChange = useConstCallback((value: string) => {
+    changed.current = true
     setSource(value || '')
   })
 
   const onFormChange = useConstCallback((name: string, value: string) => {
+    changed.current = true
     setFormValues(prev => ({ ...prev, [name]: value }))
   })
 
@@ -392,6 +590,11 @@ const ArticleEditor: React.FC<Props> = ({
       {savingSuccess && (
         <WikidotModal>
           <p>{t('articles.editor.saved')}</p>
+          {mergedWith && (
+            <p>
+              <Trans id="articles.editor.merged">{{ users: <UserList users={mergedWith} /> }}</Trans>
+            </p>
+          )}
         </WikidotModal>
       )}
       {error && (
@@ -402,6 +605,28 @@ const ArticleEditor: React.FC<Props> = ({
         </WikidotModal>
       )}
       {isNew ? <h1>{t('articles.editor.title-new')}</h1> : <h1>{t('articles.editor.title-edit')}</h1>}
+      {askToEnter && (
+        <WikidotModal
+          buttons={[
+            { title: t('articles.editor.cancel'), onClick: () => onCancel(null) },
+            {
+              title: t('articles.editor.enter'),
+              type: 'primary',
+              onClick: () => {
+                setAskToEnter(undefined)
+                setEntered(true)
+              },
+            },
+          ]}
+        >
+          <EditorsNotice editors={askToEnter} />
+        </WikidotModal>
+      )}
+      {otherEditors.length > 0 && (
+        <div className="w-editing-notice">
+          <EditorsNotice editors={otherEditors} />
+        </div>
+      )}
       <form id="edit-page-form" onSubmit={onSubmit}>
         <table className="form" style={{ margin: '0.5em auto 1em 0' }}>
           <tbody>
@@ -457,6 +682,7 @@ const ArticleEditor: React.FC<Props> = ({
             )}
           </tbody>
         </table>
+        {conflict && <EditConflict conflict={conflict} source={source} disabled={saving} target={toolbarTarget} reveal={revealOffset} />}
         {!formFields && <EditorToolbar target={toolbarTarget} disabled={loading || saving} />}
         <div className={`editor-area ${loading ? 'loading' : ''}`}>
           {formFields && <ArticleFormFields fields={formFields} values={formValues} disabled={loading || saving} onChange={onFormChange} />}

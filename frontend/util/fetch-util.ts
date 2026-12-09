@@ -16,6 +16,7 @@ export class APIError extends Error {
   fields?: Record<string, string>
   exception?: Error
   status: number
+  data?: Record<string, any>
 
   constructor(message: string, status: number, fields?: Record<string, string>, exception?: Error) {
     super(message)
@@ -93,7 +94,9 @@ export async function wFetch<T>(url: string, props?: WRequestInit): Promise<T> {
     throw new APIError(error.error || t('util.fetch-util.read-failed'), e.status || 0, error.fields || null, undefined)
   }
   if (!rsp.ok) {
-    throw new APIError(j.error, rsp.status, j.fields || null, undefined)
+    const err = new APIError(j.error, rsp.status, j.fields || null, undefined)
+    err.data = j
+    throw err
   }
   return j as T
 }

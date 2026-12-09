@@ -127,6 +127,67 @@ func (d *DB) LatestEditor(ctx context.Context, articleID int64) (*User, error) {
 	return &u, nil
 }
 
+var qEditorsSince = register("EditorsSince", `
+SELECT `+prefixed("u", userColumns)+`
+FROM web_user u
+JOIN (
+  SELECT user_id, min(rev_number) AS first
+  FROM web_articlelogentry
+  WHERE article_id = $1 AND rev_number > $2
+  GROUP BY user_id
+) e ON e.user_id = u.id
+ORDER BY e.first`)
+
+func (d *DB) EditorsSince(ctx context.Context, articleID int64, rev int) ([]User, error) {
+	rows, err := d.pool.Query(ctx, qEditorsSince, articleID, rev)
+	if err != nil {
+		return nil, fmt.Errorf("query editors of article %d since %d: %w", articleID, rev, err)
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		var u User
+		dest, finish := userDest(&u)
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("scan editor of article %d: %w", articleID, err)
+		}
+		finish()
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+var qSourceRevisionsSince = register("SourceRevisionsSince", `
+SELECT e.user_id, v.source
+FROM web_articlelogentry e
+JOIN web_articleversion v ON v.id = coalesce(
+        (e.meta -> 'source' ->> 'version_id')::bigint,
+        (e.meta ->> 'version_id')::bigint)
+WHERE e.article_id = $1 AND e.rev_number > $2
+ORDER BY e.rev_number`)
+
+type SourceRevision struct {
+	UserID *int64
+	Source string
+}
+
+func (d *DB) SourceRevisionsSince(ctx context.Context, articleID int64, rev int) ([]SourceRevision, error) {
+	rows, err := d.pool.Query(ctx, qSourceRevisionsSince, articleID, rev)
+	if err != nil {
+		return nil, fmt.Errorf("query sources of article %d since %d: %w", articleID, rev, err)
+	}
+	defer rows.Close()
+	var out []SourceRevision
+	for rows.Next() {
+		var one SourceRevision
+		if err := rows.Scan(&one.UserID, &one.Source); err != nil {
+			return nil, fmt.Errorf("scan source of article %d: %w", articleID, err)
+		}
+		out = append(out, one)
+	}
+	return out, rows.Err()
+}
+
 var qRevisionCount = register("RevisionCount", `
 SELECT count(*)
 FROM web_articlelogentry

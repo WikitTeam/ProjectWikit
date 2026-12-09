@@ -15,10 +15,12 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/csrf"
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
+	"github.com/WikitTeam/ProjectWikit/internal/pageconfig"
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
 	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
+	"github.com/WikitTeam/ProjectWikit/internal/textmerge"
 	"github.com/WikitTeam/ProjectWikit/internal/wikidot"
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
@@ -45,6 +47,14 @@ func (f fields) flag(key string) (bool, bool) {
 	return false, false
 }
 
+func (f fields) number(key string) (int, bool) {
+	var out int
+	if raw, ok := f[key]; ok && json.Unmarshal(raw, &out) == nil {
+		return out, true
+	}
+	return 0, false
+}
+
 func (f fields) list(key string) ([]string, bool) {
 	var out []string
 	if raw, ok := f[key]; ok && json.Unmarshal(raw, &out) == nil {
@@ -66,6 +76,29 @@ type editor struct {
 
 	article *db.Article
 	body    fields
+
+	merged     *string
+	mergedWith wikijson.Array
+	conflict   *editConflict
+}
+
+type editConflict struct {
+	chunks   []textmerge.Chunk
+	theirs   wikijson.Array
+	by       []wikijson.Array
+	revision int
+}
+
+func (c *editConflict) json() wikijson.Array {
+	out := make(wikijson.Array, 0, len(c.chunks))
+	for i, chunk := range c.chunks {
+		if chunk.Conflict {
+			out = append(out, wikijson.Object{{Key: "mine", Value: chunk.Mine}, {Key: "theirs", Value: chunk.Theirs}, {Key: "by", Value: c.by[i]}})
+		} else {
+			out = append(out, wikijson.Object{{Key: "lines", Value: chunk.Lines}})
+		}
+	}
+	return out
 }
 
 func (h *Articles) update(r *http.Request, loc *i18n.Localizer, name string) (string, int, error) {
@@ -112,6 +145,14 @@ func (h *Articles) update(r *http.Request, loc *i18n.Localizer, name string) (st
 
 	if bad, err := e.apply(); err != nil {
 		return "", 0, err
+	} else if e.conflict != nil {
+		out, err := wikijson.Marshal(wikijson.Object{
+			{Key: "error", Value: loc.T(bad.key, bad.args...)},
+			{Key: "conflict", Value: e.conflict.json()},
+			{Key: "theirs", Value: e.conflict.theirs},
+			{Key: "revision", Value: e.conflict.revision},
+		})
+		return out, bad.status, err
 	} else if bad != nil {
 		return field("error", loc.T(bad.key, bad.args...)), bad.status, nil
 	}
@@ -152,7 +193,7 @@ func validateEdit(body fields) *refusal {
 // them, so a rename lands before the edit that follows it.
 func (e *editor) apply() (*refusal, error) {
 	for _, step := range []func() (*refusal, error){
-		e.rename, e.retitle, e.rewrite, e.retag, e.reparent, e.relock, e.recredit,
+		e.reconcile, e.rename, e.retitle, e.rewrite, e.retag, e.reparent, e.relock, e.recredit,
 	} {
 		if bad, err := step(); err != nil || bad != nil {
 			return bad, err
@@ -248,10 +289,117 @@ func (e *editor) retitle() (*refusal, error) {
 	return nil, e.announce(rev)
 }
 
+// An editor opened at an older revision would otherwise silently undo whatever
+// was saved since, so the two edits are merged and only overlapping ones stop.
+func (e *editor) reconcile() (*refusal, error) {
+	source, ok := e.body.text("source")
+	base, known := e.body.number("baseRevision")
+	if !ok || !known {
+		return nil, nil
+	}
+	ctx := e.req.Context()
+	latest, err := e.handler.deps.DB.LatestRevNumber(ctx, e.article.ID)
+	if err != nil || latest <= base {
+		return nil, err
+	}
+	original, err := e.handler.deps.DB.SourceAtRevision(ctx, e.article.ID, base)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	current, err := e.handler.deps.DB.LatestSource(ctx, e.article.ID)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return nil, err
+	}
+	if current == original {
+		return nil, nil
+	}
+
+	editors, err := e.handler.deps.DB.EditorsSince(ctx, e.article.ID, base)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(editors))
+	for _, one := range editors {
+		ids = append(ids, one.ID)
+	}
+	userRoles, err := e.handler.deps.DB.RolesByUsers(ctx, siteID(ctx), ids)
+	if err != nil {
+		return nil, err
+	}
+	who := make(wikijson.Array, 0, len(editors))
+	for i := range editors {
+		who = append(who, pageconfig.SignedInUserJSON(&editors[i], userRoles[editors[i].ID], true, false).Object())
+	}
+	chunks, conflict := textmerge.Merge(original, source, current)
+	if conflict {
+		by, err := e.blame(base, original, current, chunks, editors, who)
+		if err != nil {
+			return nil, err
+		}
+		e.conflict = &editConflict{chunks: chunks, theirs: who, by: by, revision: latest}
+		return ptr(refuse("api-edit-conflict", http.StatusConflict)), nil
+	}
+	merged := textmerge.Text(chunks)
+	e.merged, e.mergedWith = &merged, who
+	return nil, nil
+}
+
+// Several people may have saved since the editor opened, and each conflict
+// names only those whose saves reached its lines.
+func (e *editor) blame(base int, original, current string, chunks []textmerge.Chunk, editors []db.User, who wikijson.Array) ([]wikijson.Array, error) {
+	revisions, err := e.handler.deps.DB.SourceRevisionsSince(e.req.Context(), e.article.ID, base)
+	if err != nil {
+		return nil, err
+	}
+	versions, owners := []string{original}, []*int64{nil}
+	for _, one := range revisions {
+		versions, owners = append(versions, one.Source), append(owners, one.UserID)
+	}
+	if versions[len(versions)-1] != current {
+		versions, owners = append(versions, current), append(owners, nil)
+	}
+	lines, gaps := textmerge.Blame(versions)
+
+	by := make([]wikijson.Array, len(chunks))
+	for i, chunk := range chunks {
+		if !chunk.Conflict {
+			continue
+		}
+		touched := map[int64]bool{}
+		mark := func(set []int) {
+			for _, v := range set {
+				if owners[v] != nil {
+					touched[*owners[v]] = true
+				}
+			}
+		}
+		end := chunk.At + len(chunk.Theirs)
+		for k := chunk.At; k < end && k < len(lines); k++ {
+			mark(lines[k])
+		}
+		for k := chunk.At; k <= end && k < len(gaps); k++ {
+			mark(gaps[k])
+		}
+		by[i] = wikijson.Array{}
+		for n, one := range editors {
+			if touched[one.ID] {
+				by[i] = append(by[i], who[n])
+			}
+		}
+	}
+	return by, nil
+}
+
 func (e *editor) rewrite() (*refusal, error) {
 	source, ok := e.body.text("source")
 	if !ok {
 		return nil, nil
+	}
+	if e.merged != nil {
+		source = *e.merged
 	}
 	ctx := e.req.Context()
 	previous, err := e.handler.deps.DB.LatestSource(ctx, e.article.ID)
@@ -438,7 +586,11 @@ func (e *editor) answer() (string, int, error) {
 		}
 	}
 
-	body, err := e.handler.articleJSON(e.req, article, source)
+	var extra []wikijson.Field
+	if e.merged != nil {
+		extra = append(extra, wikijson.Field{Key: "mergedWith", Value: e.mergedWith})
+	}
+	body, err := e.handler.articleJSON(e.req, article, source, extra...)
 	if err != nil {
 		return "", 0, err
 	}
@@ -486,7 +638,7 @@ func (h *Articles) renderText(r *http.Request, current *db.Site, article *db.Art
 	return result.Body, nil
 }
 
-func (h *Articles) articleJSON(r *http.Request, article *db.Article, source *string) (string, error) {
+func (h *Articles) articleJSON(r *http.Request, article *db.Article, source *string, extra ...wikijson.Field) (string, error) {
 	ctx := r.Context()
 	tags, err := h.deps.DB.ArticleTags(ctx, article.ID)
 	if err != nil {
@@ -526,7 +678,11 @@ func (h *Articles) articleJSON(r *http.Request, article *db.Article, source *str
 		}
 	}
 
-	return wikijson.Marshal(wikijson.Object{
+	revision, err := h.deps.DB.LatestRevNumber(ctx, article.ID)
+	if err != nil {
+		return "", err
+	}
+	return wikijson.Marshal(append(wikijson.Object{
 		{Key: "uid", Value: article.ID},
 		{Key: "pageId", Value: article.FullName()},
 		{Key: "title", Value: article.Title},
@@ -536,5 +692,6 @@ func (h *Articles) articleJSON(r *http.Request, article *db.Article, source *str
 		{Key: "authors", Value: rendered},
 		{Key: "parent", Value: nullable(parent)},
 		{Key: "locked", Value: article.Locked},
-	})
+		{Key: "revision", Value: revision},
+	}, extra...))
 }

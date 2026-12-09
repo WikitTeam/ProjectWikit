@@ -686,6 +686,7 @@
   "api-cannot-message-self": "You can't send a private message to yourself",
   "api-cannot-report-self": "You can't report yourself",
   "api-csrf-failed": "CSRF verification failed",
+  "api-edit-conflict": "Someone else changed the same part of this page while you were editing. Choose what to keep for each conflict, then save again.",
   "api-email-taken": "Another user already uses this email address",
   "api-empty-message": "Enter a message",
   "api-file-exists": "A file with this name already exists",

@@ -32,14 +32,15 @@ const (
 )
 
 type Articles struct {
-	deps Deps
-	next http.Handler
+	deps     Deps
+	next     http.Handler
+	presence *editPresence
 }
 
 var _ http.Handler = (*Articles)(nil)
 
 func NewArticles(d Deps, next http.Handler) *Articles {
-	return &Articles{deps: d, next: next}
+	return &Articles{deps: d, next: next, presence: newEditPresence()}
 }
 
 func (h *Articles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +81,8 @@ func (h *Articles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, r, loc, name, h.formFields)
 	case tail == tailForm && r.Method == http.MethodPost:
 		h.answer(w, r, loc, name, h.formSource)
+	case tail == tailEditing && (r.Method == http.MethodGet || r.Method == http.MethodPost || r.Method == http.MethodDelete):
+		h.answer(w, r, loc, name, h.editing)
 	default:
 		h.next.ServeHTTP(w, r)
 	}

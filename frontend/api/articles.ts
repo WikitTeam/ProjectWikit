@@ -10,11 +10,39 @@ export interface ArticleData {
   authors?: UserData[]
   parent?: string
   locked?: boolean
+  revision?: number
+  mergedWith?: UserData[]
 }
 
 export interface ArticleUpdateRequest extends ArticleData {
   authorsIds?: number[]
   forcePageId?: boolean
+  baseRevision?: number
+  comment?: string
+}
+
+export interface ArticleEditor {
+  user: UserData
+  since: number
+  changed: boolean
+}
+
+export async function fetchEditors(pageId: string): Promise<ArticleEditor[]> {
+  const resp = await wFetch<{ editors: ArticleEditor[] }>(`/pw-api/articles/${pageId}/editing`)
+  return resp.editors
+}
+
+export async function markEditing(pageId: string, changed: boolean): Promise<ArticleEditor[]> {
+  const resp = await wFetch<{ editors: ArticleEditor[] }>(`/pw-api/articles/${pageId}/editing`, {
+    method: 'POST',
+    sendJson: true,
+    body: { changed },
+  })
+  return resp.editors
+}
+
+export function leaveEditing(pageId: string) {
+  wFetch(`/pw-api/articles/${pageId}/editing`, { method: 'DELETE', keepalive: true }).catch(() => {})
 }
 
 export async function createArticle(data: ArticleData) {
