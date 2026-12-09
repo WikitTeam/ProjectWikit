@@ -12,9 +12,12 @@ import {
   fetchArticle,
   fetchArticleForm,
   fetchEditors,
+  fetchPageFields,
   leaveEditing,
   markEditing,
   ArticleEditor as OtherEditor,
+  PageField,
+  pageFieldApplies,
   updateArticle,
 } from '../api/articles'
 import { makePreview } from '../api/preview'
@@ -47,6 +50,17 @@ interface Props {
   previewBodyElement?: HTMLElement | (() => HTMLElement)
   previewStyleElements?: () => HTMLStyleElement[]
   requiredTags?: string[][]
+}
+
+function splitTags(raw: string) {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[\s,+]+/)
+        .filter(Boolean)
+        .map(tag => tag.toLowerCase()),
+    ),
+  )
 }
 
 function guessTitle(pageId: string) {
@@ -172,9 +186,18 @@ const ArticleEditor: React.FC<Props> = ({
   requiredTags,
 }) => {
   const [title, setTitle] = useState('')
-  const [pickedTags, setPickedTags] = useState<string[]>([])
-  const [extraTags, setExtraTags] = useState('')
+  const presetTags = isNew ? splitTags(pathParams?.['tags'] ?? '') : []
+  const [pickedTags, setPickedTags] = useState<string[]>(presetTags)
+  const [extraTags, setExtraTags] = useState(presetTags.filter(tag => !requiredTags?.some(group => group.includes(tag))).join(' '))
   const askTags = Boolean(isNew && requiredTags && requiredTags.length > 0)
+  const [pageFields, setPageFields] = useState<PageField[]>([])
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({})
+  const [savedTags, setSavedTags] = useState<string[]>([])
+  const newTags = () => {
+    if (askTags) return Array.from(new Set([...pickedTags, ...splitTags(extraTags)]))
+    return presetTags.length > 0 ? presetTags : undefined
+  }
+  const shownFields = pageFields.filter(field => pageFieldApplies(field, pageId, isNew ? (newTags() ?? []) : savedTags))
   const [source, setSource] = useState('')
   const [comment, setComment] = useState('')
   const [loading, setLoading] = useState(false)
@@ -222,6 +245,14 @@ const ArticleEditor: React.FC<Props> = ({
     previewOriginalStyles.current = previewStyleElements?.() ?? []
 
     window.addEventListener('beforeunload', handleRefresh)
+
+    fetchPageFields(pageId)
+      .then(found => {
+        setPageFields(found.fields)
+        setSavedTags(found.tags)
+        setFieldValues(Object.fromEntries(found.fields.map(field => [field.key, field.value])))
+      })
+      .catch(() => {})
 
     fetchArticleForm(pageId)
       .then(form => {
@@ -403,7 +434,7 @@ const ArticleEditor: React.FC<Props> = ({
       return
     }
 
-    const tags = askTags ? Array.from(new Set([...pickedTags, ...extraTags.split(/\s+/).filter(Boolean)])) : undefined
+    const tags = newTags()
     if (askTags) {
       const missing = requiredTags!.filter(group => !group.some(tag => tags!.includes(tag)))
       if (missing.length > 0) {
@@ -421,6 +452,7 @@ const ArticleEditor: React.FC<Props> = ({
       comment: comment,
       parent: pathParams?.['parent'],
       tags,
+      fields: shownFields.length > 0 ? Object.fromEntries(shownFields.map(field => [field.key, fieldValues[field.key] ?? ''])) : undefined,
       baseRevision: isNew ? undefined : baseRevision.current,
     }
 
@@ -646,6 +678,21 @@ const ArticleEditor: React.FC<Props> = ({
                 />
               </td>
             </tr>
+            {shownFields.map(field => (
+              <tr key={field.key} className="w-page-field">
+                <td>{t('articles.editor.field-label', { label: field.label })}</td>
+                <td>
+                  <input
+                    type="text"
+                    value={fieldValues[field.key] ?? ''}
+                    onChange={e => setFieldValues({ ...fieldValues, [field.key]: e.target.value })}
+                    size={35}
+                    maxLength={500}
+                    disabled={loading || saving}
+                  />
+                </td>
+              </tr>
+            ))}
             {askTags &&
               requiredTags!.map((group, i) => (
                 <tr key={i} className="w-required-tags">

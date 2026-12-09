@@ -9,6 +9,7 @@ interface NewPageCheckResponse {
 
 interface NewPageConfig {
   category: string
+  tags?: string
 }
 
 export function makeNewPageModule(node: HTMLElement) {
@@ -37,6 +38,7 @@ export function makeNewPageModule(node: HTMLElement) {
         params: {
           new_fullname: newFullname,
           category: config.category || '',
+          tags: config.tags || '',
         },
       })
       window.location.href = response.url

@@ -193,7 +193,7 @@ func validateEdit(body fields) *refusal {
 // them, so a rename lands before the edit that follows it.
 func (e *editor) apply() (*refusal, error) {
 	for _, step := range []func() (*refusal, error){
-		e.reconcile, e.rename, e.retitle, e.rewrite, e.retag, e.reparent, e.relock, e.recredit,
+		e.reconcile, e.rename, e.retitle, e.rewrite, e.retag, e.refield, e.reparent, e.relock, e.recredit,
 	} {
 		if bad, err := step(); err != nil || bad != nil {
 			return bad, err
@@ -564,6 +564,34 @@ func (e *editor) recredit() (*refusal, error) {
 		return nil, err
 	}
 	return nil, e.announce(rev)
+}
+
+// Tags are read back after the save's own tag change, so a field that a new
+// tag brings in can be filled in the same save.
+func (e *editor) refield() (*refusal, error) {
+	raw, ok := e.body["fields"]
+	if !ok {
+		return nil, nil
+	}
+	var sent map[string]string
+	if json.Unmarshal(raw, &sent) != nil {
+		return ptr(refuse("api-bad-json", http.StatusBadRequest)), nil
+	}
+	if len(sent) == 0 {
+		return nil, nil
+	}
+	if !e.may(perms.EditArticles) {
+		return ptr(refuse("api-forbidden", http.StatusForbidden)), nil
+	}
+	tags, err := e.handler.deps.DB.ArticleTags(e.req.Context(), e.article.ID)
+	if err != nil {
+		return nil, err
+	}
+	rev, err := e.handler.writePageFields(e.req, e.article, tags, lowerKeys(sent), e.userID, e.at)
+	if err != nil || rev == nil {
+		return nil, err
+	}
+	return nil, e.announce(*rev)
 }
 
 func (e *editor) announce(rev db.Revision) error {

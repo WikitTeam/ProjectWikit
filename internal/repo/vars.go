@@ -76,6 +76,10 @@ func (s *VarSource) ChildCount(articleID int64) (int, error) {
 	return s.db.ChildCount(s.ctx, articleID)
 }
 
+func (s *VarSource) PageFieldValues(articleID int64) (map[string]string, error) {
+	return s.db.PageFieldValues(s.ctx, articleID)
+}
+
 func (s *VarSource) CommentCount(articleID int64) (int, error) {
 	return s.db.CommentCount(s.ctx, articleID)
 }

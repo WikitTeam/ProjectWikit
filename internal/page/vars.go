@@ -40,6 +40,7 @@ type VarSource interface {
 	CategoryForm(category string) (*form.Definition, error)
 	ChildCount(articleID int64) (int, error)
 	CommentCount(articleID int64) (int, error)
+	PageFieldValues(articleID int64) (map[string]string, error)
 	LastComment(articleID int64) (*Comment, error)
 	SiteName() string
 	SiteTitle() string
@@ -80,6 +81,7 @@ type Vars struct {
 	parentDone  bool
 	comment     *Comment
 	commentDone bool
+	fields      map[string]string
 	tagPrefix   string
 	draft       string
 	draftName   string
@@ -337,10 +339,36 @@ func (v *Vars) compute(name string) (string, bool) {
 		}
 		return preview(source, n), true
 	}
+	if key, ok := fieldVarKey(name); ok {
+		return v.pageField(key)
+	}
 	if kind, field, ok := form.ParseVar(name); ok {
 		return v.formVar(kind, field)
 	}
 	return "", false
+}
+
+func fieldVarKey(name string) (string, bool) {
+	inner, ok := strings.CutPrefix(name, "field{")
+	if !ok {
+		return "", false
+	}
+	key, ok := strings.CutSuffix(inner, "}")
+	key = strings.ToLower(strings.TrimSpace(key))
+	return key, ok && key != ""
+}
+
+// A field nobody filled in reads as empty rather than staying as written, so a
+// list of entries shows a gap instead of the variable.
+func (v *Vars) pageField(key string) (string, bool) {
+	if v.fields == nil {
+		values, err := v.src.PageFieldValues(v.article.ID)
+		if err != nil {
+			return "", v.fail(err)
+		}
+		v.fields = values
+	}
+	return v.fields[key], true
 }
 
 func (v *Vars) draftVar(name string) (string, bool) {

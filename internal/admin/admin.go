@@ -120,6 +120,7 @@ var groups = []struct {
 		{themeSlug, "fa-palette"},
 		{pageSlug, "fa-file-alt"},
 		{pageCategorySlug, "fa-folder-open"},
+		{pageFieldSlug, "fa-i-cursor"},
 		{tagSlug, "fa-tag"},
 		{tagCategorySlug, "fa-tags"},
 		{mirrorSlug, "fa-clone"},

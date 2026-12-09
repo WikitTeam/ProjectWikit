@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/auth"
@@ -113,7 +114,7 @@ func revertTarget(r *http.Request) (int, bool) {
 // the rename has to come after it.
 func (rev *reverter) apply(target int) error {
 	for _, step := range []func() error{
-		rev.files, rev.tags, rev.source, rev.title, rev.name, rev.parent, rev.votes, rev.authors,
+		rev.files, rev.tags, rev.source, rev.title, rev.name, rev.parent, rev.votes, rev.authors, rev.fields,
 	} {
 		if err := step(); err != nil {
 			return err
@@ -249,6 +250,39 @@ func (rev *reverter) source() error {
 	rev.mark(db.LogSource)
 	rev.meta["source"] = map[string]any{"version_id": version}
 	return rev.handler.refreshLinks(rev.req, rev.site, rev.article.ID, source)
+}
+
+// A field deleted since has nowhere to put its old value, so it is left out.
+func (rev *reverter) fields() error {
+	if len(rev.plan.fields) == 0 {
+		return nil
+	}
+	ctx := rev.req.Context()
+	defs, err := rev.handler.deps.DB.PageFields(ctx, siteID(ctx))
+	if err != nil {
+		return err
+	}
+	current, err := rev.handler.deps.DB.PageFieldValues(ctx, rev.article.ID)
+	if err != nil {
+		return err
+	}
+	var changes []db.PageFieldChange
+	for _, def := range defs {
+		key := strings.ToLower(def.Key)
+		wanted, ok := rev.plan.fields[key]
+		if ok && wanted != current[key] {
+			changes = append(changes, db.PageFieldChange{Field: def, Prev: current[key], Value: wanted})
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	if err := rev.handler.deps.DB.RestorePageFieldValues(ctx, rev.article.ID, changes); err != nil {
+		return err
+	}
+	rev.mark(db.LogFields)
+	rev.meta["fields"] = db.PageFieldMeta(changes)
+	return nil
 }
 
 func (rev *reverter) title() error {

@@ -28,11 +28,12 @@ const (
 )
 
 type createInput struct {
-	PageID string   `json:"pageId"`
-	Title  *string  `json:"title"`
-	Source *string  `json:"source"`
-	Parent *string  `json:"parent"`
-	Tags   []string `json:"tags"`
+	PageID string            `json:"pageId"`
+	Title  *string           `json:"title"`
+	Source *string           `json:"source"`
+	Parent *string           `json:"parent"`
+	Tags   []string          `json:"tags"`
+	Fields map[string]string `json:"fields"`
 }
 
 // A refusal the visitor caused carries the message it should show, so it comes
@@ -187,6 +188,21 @@ func (h *Articles) writeNewArticle(r *http.Request, current *db.Site, name strin
 		}
 		if _, _, err := h.deps.DB.SetArticleTags(ctx, siteID(ctx), id, input.Tags, allow, userID, at); err != nil {
 			return err
+		}
+	}
+	if len(input.Fields) > 0 {
+		tags, err := h.deps.DB.ArticleTags(ctx, id)
+		if err != nil {
+			return err
+		}
+		rev, err := h.writePageFields(r, fresh, tags, lowerKeys(input.Fields), userID, at)
+		if err != nil {
+			return err
+		}
+		if rev != nil {
+			if err := h.notifyRevision(r, fresh, *rev); err != nil {
+				return err
+			}
 		}
 	}
 	if user != nil {

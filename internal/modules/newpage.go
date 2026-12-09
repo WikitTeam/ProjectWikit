@@ -22,7 +22,11 @@ func renderNewPage(env module.Env, params map[string]string, _ string) (string, 
 	if size == "" {
 		size = "30"
 	}
-	config, err := wikijson.Marshal(wikijson.Object{{Key: "category", Value: params["category"]}})
+	fields := wikijson.Object{{Key: "category", Value: params["category"]}}
+	if tags := params["tags"]; tags != "" {
+		fields = append(fields, wikijson.Field{Key: "tags", Value: tags})
+	}
+	config, err := wikijson.Marshal(fields)
 	if err != nil {
 		return "", err
 	}

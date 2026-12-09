@@ -155,6 +155,7 @@ func (nopVars) SiteDomain() string { return "" }
 func (nopVars) ChildCount(int64) (int, error) { return 0, nil }
 
 func (nopVars) CommentCount(int64) (int, error)                  { return 0, nil }
+func (nopVars) PageFieldValues(int64) (map[string]string, error) { return nil, nil }
 
 func (nopVars) LastComment(int64) (*page.Comment, error) { return nil, nil }
 

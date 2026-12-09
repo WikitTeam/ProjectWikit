@@ -137,6 +137,13 @@ export function renderArticleHistoryFlags(entry: ArticleLogEntry) {
           </span>
         )
 
+      case 'fields':
+        return (
+          <span className="spantip" title={t('articles.history.flag-fields')}>
+            D
+          </span>
+        )
+
       case 'wikidot':
         return (
           <span className="spantip" title={t('articles.history.flag-migrated')}>

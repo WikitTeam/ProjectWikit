@@ -1,0 +1,17 @@
+{{define "page_field_form.html"}}
+{{template "form_error" .Error}}
+<form method="POST" action="{{esc .Action}}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+  <div class="widget-box narrow">
+    <div class="widget-title"><i class="fas fa-i-cursor"></i><h5>{{t "admin.page-fields"}}</h5></div>
+    <div class="widget-content">
+      {{template "row_text" dict "n" "label" "k" "admin.f-page-field-label" "v" .Field.Label "w" "narrow-4" "h" "admin.h-page-field-label"}}
+      {{template "row_text" dict "n" "key" "k" "admin.f-page-field-key" "v" .Field.Key "w" "narrow-4" "h" "admin.h-page-field-key"}}
+      {{template "row_text" dict "n" "categories" "k" "admin.f-page-field-categories" "v" .Categories "w" "narrow-4" "h" "admin.h-page-field-categories"}}
+      {{template "row_text" dict "n" "tags" "k" "admin.f-page-field-tags" "v" .Tags "w" "narrow-4" "h" "admin.h-page-field-tags"}}
+      {{template "row_number" dict "n" "position" "k" "admin.f-order" "v" .Field.Position}}
+    </div>
+  </div>
+  {{template "save_row" dict "back" .Back "del" .Field.ID}}
+</form>
+{{end}}

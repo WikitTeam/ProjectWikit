@@ -12,6 +12,7 @@ export interface ArticleData {
   locked?: boolean
   revision?: number
   mergedWith?: UserData[]
+  fields?: Record<string, string>
 }
 
 export interface ArticleUpdateRequest extends ArticleData {
@@ -99,6 +100,30 @@ export interface ArticleForm {
   fields: ArticleFormField[]
   values: Record<string, string>
   broken: boolean
+}
+
+export interface PageField {
+  key: string
+  label: string
+  categories: string[]
+  tags: string[]
+  value: string
+}
+
+export interface PageFields {
+  fields: PageField[]
+  tags: string[]
+}
+
+export function fetchPageFields(pageId: string): Promise<PageFields> {
+  return wFetch<PageFields>(`/pw-api/articles/${pageId}/fields`)
+}
+
+export function pageFieldApplies(field: PageField, pageId: string, tags: string[]): boolean {
+  if (field.categories.length === 0 && field.tags.length === 0) return true
+  const category = pageId.includes(':') ? pageId.split(':')[0].toLowerCase() : '_default'
+  if (field.categories.includes(category)) return true
+  return field.tags.some(tag => tags.some(one => one.toLowerCase() === tag))
 }
 
 export function fetchArticleForm(pageId: string): Promise<ArticleForm> {

@@ -31,7 +31,7 @@ type Entry struct {
 var flags = map[string]string{
 	"source": "S", "title": "T", "name": "R", "tags": "A", "new": "N",
 	"parent": "M", "file_added": "F", "file_deleted": "F", "file_renamed": "F",
-	"votes_deleted": "V", "authorship": "C", "wikidot": "W",
+	"votes_deleted": "V", "authorship": "C", "wikidot": "W", "fields": "D",
 }
 
 func TypeName(loc *i18n.Localizer, t string) (flag, desc string) {
@@ -117,6 +117,8 @@ func comment(loc *i18n.Localizer, users Users, change db.SiteChange, m metaMap) 
 		return votesComment(loc, m)
 	case "authorship":
 		return authorComment(loc, users, m)
+	case "fields":
+		return fieldComment(loc, m)
 	case "revert":
 		rev, err := m.str("rev_number")
 		if err != nil {
@@ -145,6 +147,25 @@ func tagComment(loc *i18n.Localizer, m metaMap) (string, error) {
 	if len(removed) > 0 {
 		parts = append(parts, text(loc, "module-sitechanges-comment-tags-removed",
 			"tags", strings.Join(removed, ", ")))
+	}
+	return strings.Join(parts, " "), nil
+}
+
+func fieldComment(loc *i18n.Localizer, m metaMap) (string, error) {
+	var changes []struct{ Label, Prev, Value string }
+	if err := json.Unmarshal(m["fields"], &changes); err != nil {
+		return "", ErrUnreadable
+	}
+	parts := make([]string, 0, len(changes))
+	for _, c := range changes {
+		key := "module-sitechanges-comment-field"
+		switch {
+		case c.Prev == "":
+			key = "module-sitechanges-comment-field-set"
+		case c.Value == "":
+			key = "module-sitechanges-comment-field-cleared"
+		}
+		parts = append(parts, text(loc, key, "field", c.Label, "prev", c.Prev, "value", c.Value))
 	}
 	return strings.Join(parts, " "), nil
 }

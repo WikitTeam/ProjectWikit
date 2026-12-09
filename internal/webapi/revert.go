@@ -3,6 +3,7 @@ package webapi
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 )
@@ -28,6 +29,8 @@ type plan struct {
 	filesRenamed  map[int64]string
 
 	votes json.RawMessage
+
+	fields map[string]string
 }
 
 func newPlan() *plan {
@@ -35,6 +38,7 @@ func newPlan() *plan {
 		filesDeleted:  map[int64]bool{},
 		filesRestored: map[int64]bool{},
 		filesRenamed:  map[int64]string{},
+		fields:        map[string]string{},
 	}
 }
 
@@ -81,8 +85,19 @@ func (p *plan) undo(kind string, meta map[string]any) {
 				p.filesRenamed[*id] = *previous
 			}
 		}
+	case db.LogFields:
+		p.undoFields(meta)
 	case db.LogRevert:
 		p.undoRevert(meta)
+	}
+}
+
+func (p *plan) undoFields(meta map[string]any) {
+	for _, one := range objectList(meta, "fields") {
+		key, prev := textAt(one, "key"), textAt(one, "prev")
+		if key != nil && prev != nil {
+			p.fields[strings.ToLower(*key)] = *prev
+		}
 	}
 }
 
@@ -125,6 +140,7 @@ func (p *plan) undoRevert(meta map[string]any) {
 	if inner := objectAt(meta, "votes"); inner != nil {
 		p.votes, _ = json.Marshal(inner)
 	}
+	p.undoFields(meta)
 }
 
 func (p *plan) markFile(meta map[string]any, deleted, restored bool) {

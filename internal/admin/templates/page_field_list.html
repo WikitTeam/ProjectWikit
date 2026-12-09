@@ -1,0 +1,20 @@
+{{define "page_field_list.html"}}
+<div class="btn-toolbar">
+  <div class="btn-group"><a class="btn btn-primary" href="{{esc .New}}"><i class="fas fa-plus"></i>{{t "admin.new-page-field"}}</a></div>
+</div>
+<table class="table table-hover">
+  <thead><tr><th>{{t "admin.f-page-field-label"}}</th><th>{{t "admin.f-page-field-key"}}</th><th>{{t "admin.f-page-field-categories"}}</th><th>{{t "admin.f-page-field-tags"}}</th></tr></thead>
+  <tbody>
+    {{range .Fields}}
+    <tr>
+      <td><a href="{{esc $.Base}}{{.ID}}">{{esc .Name}}</a></td>
+      <td><code>{{esc .Key}}</code></td>
+      <td>{{range $i, $c := .Categories}}{{if $i}} {{end}}{{esc $c}}{{end}}</td>
+      <td>{{range $i, $c := .Tags}}{{if $i}} {{end}}{{esc $c}}{{end}}</td>
+    </tr>
+    {{else}}
+    <tr><td colspan="4" class="muted">{{t "admin.empty"}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}

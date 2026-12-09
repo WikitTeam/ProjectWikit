@@ -81,6 +81,8 @@ func (h *Articles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, r, loc, name, h.formFields)
 	case tail == tailForm && r.Method == http.MethodPost:
 		h.answer(w, r, loc, name, h.formSource)
+	case tail == tailFields && r.Method == http.MethodGet:
+		h.answer(w, r, loc, name, h.pageFields)
 	case tail == tailEditing && (r.Method == http.MethodGet || r.Method == http.MethodPost || r.Method == http.MethodDelete):
 		h.answer(w, r, loc, name, h.editing)
 	default:

@@ -26,7 +26,7 @@ var errSiteChange = errors.New("modules: site change is not renderable")
 var siteChangeTypes = []string{
 	"source", "title", "name", "tags", "new", "parent",
 	"file_added", "file_deleted", "file_renamed", "votes_deleted",
-	"authorship", "wikidot", "revert",
+	"authorship", "fields", "wikidot", "revert",
 }
 
 type siteChangeRow struct {

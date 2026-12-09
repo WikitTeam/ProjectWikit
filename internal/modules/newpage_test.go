@@ -3,6 +3,7 @@ package modules
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/WikitTeam/ProjectWikit/internal/module"
 	"os"
 	"path/filepath"
 	"strings"
@@ -85,5 +86,36 @@ func TestRenderNewPageKeepsAnEmptySubmit(t *testing.T) {
 	}
 	if !strings.Contains(got, `<input class="button" value="" type="submit">`) {
 		t.Errorf("renderNewPage(submit=\"\") = %q, want an empty submit value", got)
+	}
+}
+
+func TestRenderNewPageCarriesTags(t *testing.T) {
+	env := forumEnv(t)
+	got, err := renderNewPage(env, map[string]string{"tags": "scp tale"}, "")
+	if err != nil {
+		t.Fatalf("renderNewPage(tags) err = %v, want nil", err)
+	}
+	want := `&quot;tags&quot;: &quot;scp tale&quot;`
+	if !strings.Contains(got, want) {
+		t.Errorf("renderNewPage(tags) = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestNewPageCheckAddsTagsToTheURL(t *testing.T) {
+	data := &listData{}
+	env := module.Env{Data: data}
+	cases := map[string]string{
+		"":             "/scp-1102/edit/true",
+		"scp":          "/scp-1102/edit/true/tags/scp",
+		"scp, tale  x": "/scp-1102/edit/true/tags/scp+tale+x",
+	}
+	for tags, want := range cases {
+		got, err := newPageCheck(env, map[string]string{"new_fullname": "SCP 1102", "tags": tags})
+		if err != nil {
+			t.Fatalf("newPageCheck(tags=%q) err = %v, want nil", tags, err)
+		}
+		if url := got[0].Value; url != want {
+			t.Errorf("newPageCheck(tags=%q).url = %v, want %q", tags, url, want)
+		}
 	}
 }

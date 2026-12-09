@@ -20,6 +20,7 @@ var registry = map[string]Info{
 	"comments":             {Name: "comments"},
 	"countpages":           {Name: "countpages", HasContent: true, ItemBody: true},
 	"css":                  {Name: "css", HasContent: true},
+	"entrylist":            {Name: "entrylist", HasContent: true, ItemBody: true},
 	"files":                {Name: "files"},
 	"forumcategory":        {Name: "forumcategory"},
 	"forumnewpost":         {Name: "forumnewpost"},

@@ -130,3 +130,20 @@ func TestPlanRevertFlipsAFileAddition(t *testing.T) {
 		t.Error("planRevert().filesRestored[12] = true, want false")
 	}
 }
+
+func TestPlanRevertFields(t *testing.T) {
+	got, err := planRevert([]db.LogEntry{
+		entry(4, db.LogRevert, `{"rev_number": 1, "subtypes": ["fields"], "fields": [{"key": "Entry_Name", "prev": "c", "value": "d"}]}`),
+		entry(3, db.LogFields, `{"fields": [{"key": "entry_name", "prev": "b", "value": "c"}, {"key": "class", "prev": "", "value": "Safe"}]}`),
+		entry(2, db.LogFields, `{"fields": [{"key": "entry_name", "prev": "a", "value": "b"}]}`),
+	})
+	if err != nil {
+		t.Fatalf("planRevert() err = %v, want nil", err)
+	}
+	if got.fields["entry_name"] != "a" {
+		t.Errorf("planRevert().fields[entry_name] = %q, want %q", got.fields["entry_name"], "a")
+	}
+	if value, ok := got.fields["class"]; !ok || value != "" {
+		t.Errorf("planRevert().fields[class] = %q, %v, want \"\", true", value, ok)
+	}
+}

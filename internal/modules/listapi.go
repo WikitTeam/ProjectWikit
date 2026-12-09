@@ -163,9 +163,11 @@ func newPageCheck(env module.Env, params map[string]string) (wikijson.Object, er
 	if existing != nil {
 		return nil, &module.Error{Message: env.Text("module-newpage-taken")}
 	}
-	return wikijson.Object{
-		{Key: "url", Value: "/" + keepColons(name) + "/edit/true"},
-	}, nil
+	target := "/" + keepColons(name) + "/edit/true"
+	if tags := strings.Fields(strings.ReplaceAll(params["tags"], ",", " ")); len(tags) > 0 {
+		target += "/tags/" + url.PathEscape(strings.Join(tags, "+"))
+	}
+	return wikijson.Object{{Key: "url", Value: target}}, nil
 }
 
 func keepColons(name string) string {

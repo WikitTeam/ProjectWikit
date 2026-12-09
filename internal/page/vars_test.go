@@ -10,6 +10,7 @@ import (
 )
 
 type fakeSource struct {
+	fields    map[int64]map[string]string
 	source    string
 	sourceErr error
 	formDef   *form.Definition
@@ -55,6 +56,10 @@ func (f *fakeSource) SiteDomain() string { return f.siteDom }
 func (f *fakeSource) ChildCount(articleID int64) (int, error) {
 	f.count("ChildCount")
 	return f.children, f.err
+}
+
+func (f *fakeSource) PageFieldValues(articleID int64) (map[string]string, error) {
+	return f.fields[articleID], nil
 }
 
 func (f *fakeSource) CommentCount(articleID int64) (int, error) {
@@ -1043,5 +1048,28 @@ func TestLookupContentWithoutArticle(t *testing.T) {
 	got, ok := vars.Lookup("content")
 	if !ok || got != "hello" {
 		t.Errorf("Lookup(%q) = %q, %v, want %q, true", "content", got, ok, "hello")
+	}
+}
+
+func TestLookupPageField(t *testing.T) {
+	f := newFakeSource()
+	a := testArticle()
+	f.fields = map[int64]map[string]string{a.ID: {"entry_name": "Black Thorn Spear"}}
+	v := NewVars(a, nil, f, nil)
+	cases := map[string]string{
+		"field{entry_name}":   "Black Thorn Spear",
+		"field{ENTRY_NAME}":   "Black Thorn Spear",
+		"field{ entry_name }": "Black Thorn Spear",
+		"field{missing}":      "",
+	}
+	for name, want := range cases {
+		if got, ok := v.Lookup(name); !ok || got != want {
+			t.Errorf("Lookup(%q) = %q, %v, want %q, true", name, got, ok, want)
+		}
+	}
+	for _, name := range []string{"field{}", "field{entry_name", "field"} {
+		if got, ok := v.Lookup(name); ok {
+			t.Errorf("Lookup(%q) = %q, true, want false", name, got)
+		}
 	}
 }
