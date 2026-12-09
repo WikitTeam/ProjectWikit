@@ -92,6 +92,9 @@ func sectionCases() []sectionCase {
 		{"blank-line-after-open", "[[head]]\n\n||~ Title||\n[[/head]]\n[[body]]\n\n||%%title%%||\n\n[[/body]]"},
 		{"table-rows", "[[head]]\n||~ Title||\n[[/head]]\n[[body]]\n||%%title%%||\n[[/body]]\n[[foot]]\n||~ End||\n[[/foot]]"},
 		{"body-before-head", "[[body]]\nrow\n[[/body]]\n[[head]]\ntop\n[[/head]]"},
+		{"text-before-head", "junk\n[[head]]\nHEAD\n[[/head]]\nmid\n[[body]]\nBODY\n[[/body]]\nafter"},
+		{"blank-lines-before-head", "\n\n[[head]]\nHEAD\n[[/head]]\n[[body]]\nBODY\n[[/body]]"},
+		{"foot-before-body", "[[foot]]\nend\n[[/foot]]\n[[body]]\nrow\n[[/body]]"},
 	}
 }
 

@@ -54,5 +54,17 @@
   {
     "name": "body-before-head",
     "content": "[[body]]\nrow\n[[/body]]\n[[head]]\ntop\n[[/head]]"
+  },
+  {
+    "name": "text-before-head",
+    "content": "junk\n[[head]]\nHEAD\n[[/head]]\nmid\n[[body]]\nBODY\n[[/body]]\nafter"
+  },
+  {
+    "name": "blank-lines-before-head",
+    "content": "\n\n[[head]]\nHEAD\n[[/head]]\n[[body]]\nBODY\n[[/body]]"
+  },
+  {
+    "name": "foot-before-body",
+    "content": "[[foot]]\nend\n[[/foot]]\n[[body]]\nrow\n[[/body]]"
   }
 ]

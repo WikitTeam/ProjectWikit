@@ -42,17 +42,9 @@ func renderListPages(env module.Env, params map[string]string, body string) (str
 	separate := module.BoolParam(params, "separate", true)
 	wrapper := module.BoolParam(params, "wrapper", true)
 
-	if body != "" {
-		sections := listpages.Split(body)
-		if sections.Head != "" {
-			prepend = sections.Head
-		}
-		if sections.Body != "" {
-			body = sections.Body
-		}
-		if sections.Foot != "" {
-			appendix = sections.Foot
-		}
+	var head, foot string
+	if sections := listpages.Split(body); sections.HasBody {
+		body, head, foot = sections.Body, sections.Head, sections.Foot
 	}
 
 	retireLegacyParams(params)
@@ -77,7 +69,7 @@ func renderListPages(env module.Env, params map[string]string, body string) (str
 	}
 
 	common := pc.CloneWith(pc.Article, pc.Article, pc.PathParams, pc.User)
-	out, err := renderListed(env, common, listed, body, prepend, appendix, result, separate, wrapper,
+	out, err := renderListed(env, common, listed, body, listEnds{prepend, appendix, head, foot}, result, separate, wrapper,
 		tagLinkPrefix(params["tagtarget"]), params["limit"])
 	if err != nil {
 		return "", err
@@ -158,10 +150,16 @@ func tagLinkPrefix(target string) string {
 	return "/" + target + "/tag/"
 }
 
+type listEnds struct {
+	prependLine, appendLine string
+	head, foot              string
+}
+
 func renderListed(env module.Env, common *page.Context, listed []db.Article,
-	body, prepend, appendix string, result listpages.Result, separate, wrapper bool,
+	body string, ends listEnds, result listpages.Result, separate, wrapper bool,
 	tagPrefix, limit string) (string, error) {
 
+	prepend, appendix := ends.prependLine, ends.appendLine
 	index := result.PageIndex
 	next := func(a *db.Article) string {
 		index++
@@ -170,13 +168,21 @@ func renderListed(env module.Env, common *page.Context, listed []db.Article,
 		return page.ListingVars(body, vars, index, result.Matched, strings.TrimSpace(limit), result.Total)
 	}
 
+	// A head block is a paragraph of its own while the rows and the foot share
+	// one, so a table head stays a separate table from the rows under it.
 	if !separate {
 		var source strings.Builder
-		if prepend != "" {
+		switch {
+		case ends.head != "":
+			source.WriteString(ends.head + "\n\n")
+		case prepend != "":
 			source.WriteString(prepend + "\n")
 		}
 		for i := range listed {
 			source.WriteString(next(&listed[i]) + "\n")
+		}
+		if ends.foot != "" {
+			appendix = ends.foot
 		}
 		source.WriteString(appendix)
 		return env.Render(source.String(), common)

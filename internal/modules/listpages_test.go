@@ -1,6 +1,7 @@
 package modules
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -153,7 +154,7 @@ func (nopVars) SiteDomain() string { return "" }
 
 func (nopVars) ChildCount(int64) (int, error) { return 0, nil }
 
-func (nopVars) CommentCount(int64) (int, error) { return 0, nil }
+func (nopVars) CommentCount(int64) (int, error)                  { return 0, nil }
 
 func (nopVars) LastComment(int64) (*page.Comment, error) { return nil, nil }
 
@@ -274,21 +275,46 @@ func TestListPagesPrependAndAppendRenderApart(t *testing.T) {
 	}
 }
 
-func TestListPagesBodySectionsOverrideTheParameters(t *testing.T) {
+func TestListPagesSeparateDropsHeadAndFoot(t *testing.T) {
 	data := &listData{listed: listedArticles("a"), total: 1}
 	ctx := page.NewContext(hostPage(), hostPage(), nil, nil)
 	env, seen := listEnv(t, data, ctx)
 
-	params := map[string]string{"wrapper": "no", "prependline": "ignored"}
-	body := "[[head]]\ntop\n[[/head]]\n[[body]]\n%%name%%\n[[/body]]"
+	body := "[[head]]\ntop\n[[/head]]\n[[body]]\n%%name%%\n[[/body]]\n[[foot]]\nend\n[[/foot]]"
+	if _, err := module.Render(env, "listpages", map[string]string{"wrapper": "no"}, body); err != nil {
+		t.Fatalf("Render(listpages) err = %v, want nil", err)
+	}
+	if want := []string{"a\n"}; !slices.Equal(*seen, want) {
+		t.Errorf("rendered sources = %q, want %q", *seen, want)
+	}
+}
+
+func TestListPagesHeadIsItsOwnParagraph(t *testing.T) {
+	data := &listData{listed: listedArticles("a", "b"), total: 2}
+	ctx := page.NewContext(hostPage(), hostPage(), nil, nil)
+	env, seen := listEnv(t, data, ctx)
+
+	params := map[string]string{"wrapper": "no", "separate": "no", "prependline": "ignored"}
+	body := "[[head]]\ntop\n[[/head]]\n[[body]]\n%%name%%\n[[/body]]\n[[foot]]\nend\n[[/foot]]"
 	if _, err := module.Render(env, "listpages", params, body); err != nil {
 		t.Fatalf("Render(listpages) err = %v, want nil", err)
 	}
-	if (*seen)[0] != "top\n" {
-		t.Errorf("rendered source 0 = %q, want %q", (*seen)[0], "top\n")
+	if want := "top\n\na\nb\nend"; (*seen)[0] != want {
+		t.Errorf("rendered source = %q, want %q", (*seen)[0], want)
 	}
-	if (*seen)[1] != "a\n" {
-		t.Errorf("rendered source 1 = %q, want %q", (*seen)[1], "a\n")
+}
+
+func TestListPagesWithoutBodyKeepsTheWholeTemplate(t *testing.T) {
+	data := &listData{listed: listedArticles("a"), total: 1}
+	ctx := page.NewContext(hostPage(), hostPage(), nil, nil)
+	env, seen := listEnv(t, data, ctx)
+
+	body := "[[head]]\nHEAD\n[[/head]]\n%%name%%"
+	if _, err := module.Render(env, "listpages", map[string]string{"wrapper": "no", "separate": "no"}, body); err != nil {
+		t.Fatalf("Render(listpages) err = %v, want nil", err)
+	}
+	if want := "[[head]]\nHEAD\n[[/head]]\na\n"; (*seen)[0] != want {
+		t.Errorf("rendered source = %q, want %q", (*seen)[0], want)
 	}
 }
 

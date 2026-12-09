@@ -11,30 +11,31 @@ import (
 )
 
 type Sections struct {
-	Head string
-	Body string
-	Foot string
+	Head    string
+	Body    string
+	Foot    string
+	HasBody bool
 }
 
-var sectionPattern = regexp.MustCompile(`(?is)\A(?:.*\s*(\[\[head]]\n*(?P<head>.*?)\n*\[\[/head]])|)` +
-	`(?:.*\s*(\[\[body]]\n*(?P<body>.*?)\n*\[\[/body]])|)` +
-	`(?:.*\s*(\[\[foot]]\n*(?P<foot>.*?)\n*\[\[/foot]])|)`)
+// Without a body the whole content is the per-page template, head and foot tags
+// included. A head only counts at the very start of the content.
+var (
+	headPattern = regexp.MustCompile(`(?is)\A\s*\[\[head]]\n*(.*?)\n*\[\[/head]]`)
+	bodyPattern = regexp.MustCompile(`(?is)\[\[body]]\n*(.*?)\n*\[\[/body]]`)
+	footPattern = regexp.MustCompile(`(?is)\[\[foot]]\n*(.*?)\n*\[\[/foot]]`)
+)
 
 func Split(content string) Sections {
-	match := sectionPattern.FindStringSubmatch(content)
-	if match == nil {
+	at := bodyPattern.FindStringSubmatchIndex(content)
+	if at == nil {
 		return Sections{}
 	}
-	var out Sections
-	for i, name := range sectionPattern.SubexpNames() {
-		switch name {
-		case "head":
-			out.Head = match[i]
-		case "body":
-			out.Body = match[i]
-		case "foot":
-			out.Foot = match[i]
-		}
+	out := Sections{Body: content[at[2]:at[3]], HasBody: true}
+	if m := headPattern.FindStringSubmatch(content[:at[0]]); m != nil {
+		out.Head = m[1]
+	}
+	if m := footPattern.FindStringSubmatch(content[at[1]:]); m != nil {
+		out.Foot = m[1]
 	}
 	return out
 }

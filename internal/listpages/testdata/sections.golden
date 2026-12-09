@@ -7,7 +7,7 @@ head=""
 body=""
 foot=""
 === head-only
-head="before"
+head=""
 body=""
 foot=""
 === body-only
@@ -17,17 +17,17 @@ foot=""
 === foot-only
 head=""
 body=""
-foot="after"
+foot=""
 === all-three
 head="before"
 body="%%title%%"
 foot="after"
 === no-newline-after-open
-head="before"
+head=""
 body=""
 foot=""
 === uppercase-tags
-head="before"
+head=""
 body=""
 foot=""
 === multiline-body
@@ -51,6 +51,18 @@ head="||~ Title||"
 body="||%%title%%||"
 foot="||~ End||"
 === body-before-head
-head="top"
-body=""
+head=""
+body="row"
+foot=""
+=== text-before-head
+head=""
+body="BODY"
+foot=""
+=== blank-lines-before-head
+head="HEAD"
+body="BODY"
+foot=""
+=== foot-before-body
+head=""
+body="row"
 foot=""
