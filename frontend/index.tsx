@@ -8,6 +8,7 @@ import { makeCodeBlock } from './articles/codeblock'
 import { makeCollapsible } from './articles/collapsible'
 import { makeDate } from './articles/date'
 import { makeFootnote } from './articles/footnote'
+import { makeInputState, keepInputState } from './articles/input-state'
 import { makeInterwiki } from './articles/interwiki'
 import { makeLightbox } from './articles/lightbox'
 import { makeListPages } from './articles/list-pages'
@@ -43,6 +44,7 @@ import { makePasswordToggle } from './util/password'
 setLanguage(document.documentElement.lang)
 
 attachApiMessageListener()
+keepInputState()
 makeButtons()
 makeLightbox()
 
@@ -134,6 +136,8 @@ window.addEventListener('DOMContentLoaded', () => {
         makeRefForm(node)
       } else if (node.classList.contains('w-newpage-module')) {
         makeNewPageModule(node)
+      } else if (node.classList.contains('input-box')) {
+        makeInputState(node)
       } else if (node.classList.contains('w-interwiki')) {
         makeInterwiki(node)
       } else if (node.classList.contains('w-admin-sus-users')) {
