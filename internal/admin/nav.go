@@ -119,6 +119,7 @@ var screenTemplates = map[string][]string{
 	accessSlug:         {"access.html"},
 	adminLogSlug:       {"admin_log.html"},
 	categorySlug:       {"forum_category_form.html", "forum_category_list.html"},
+	chatroomSlug:       {"chatroom_form.html", "chatroom_list.html"},
 	inviteSlug:         {"invite_list.html"},
 	announcementSlug:   {"announcement.html", "announcement_detail.html"},
 	ipBanSlug:          {"ip_ban_list.html"},

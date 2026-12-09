@@ -76,6 +76,17 @@ interface NotificationDirectMessage extends BaseNotification {
   preview: string
 }
 
+interface NotificationChatMention extends BaseNotification {
+  type: 'chat_mention'
+  room_id: number
+  room_title: string
+  message_id: number
+  page: string
+  sender_id: number
+  sender_name: string
+  preview: string
+}
+
 interface NotificationPostLike extends BaseNotification {
   type: 'post_like'
   author: UserData
@@ -159,6 +170,7 @@ export type Notification =
   | NotificationWelcome
   | NotificationNewArticleRevision
   | NotificationForumMention
+  | NotificationChatMention
   | NotificationDirectMessage
   | NotificationPostLike
   | NotificationReleaseAvailable

@@ -16,14 +16,17 @@ var (
 )
 
 type Hub struct {
+	limit  int
 	mu     sync.Mutex
 	subs   map[int64]map[chan struct{}]struct{}
 	closed bool
 	done   chan struct{}
 }
 
-func New() *Hub {
-	return &Hub{subs: map[int64]map[chan struct{}]struct{}{}, done: make(chan struct{})}
+func New() *Hub { return NewSized(PerUser) }
+
+func NewSized(limit int) *Hub {
+	return &Hub{limit: limit, subs: map[int64]map[chan struct{}]struct{}{}, done: make(chan struct{})}
 }
 
 // Each channel holds at most one pending signal, so a burst of changes reaches
@@ -34,7 +37,7 @@ func (h *Hub) Subscribe(user int64) (<-chan struct{}, func(), error) {
 	if h.closed {
 		return nil, nil, ErrClosed
 	}
-	if len(h.subs[user]) >= PerUser {
+	if len(h.subs[user]) >= h.limit {
 		return nil, nil, ErrFull
 	}
 	ch := make(chan struct{}, 1)

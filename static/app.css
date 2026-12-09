@@ -559,3 +559,8 @@
   width: auto;
   max-width: 20em;
 }
+
+.w-chatroom {
+  height: 400px;
+  min-height: 150px;
+}

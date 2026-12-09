@@ -31,6 +31,7 @@ var notificationKinds = []string{
 	db.NotifyNewThreadPost,
 	db.NotifyNewArticleRevision,
 	db.NotifyForumMention,
+	db.NotifyChatMention,
 	db.NotifyDirectMessage,
 	db.NotifyPostLike,
 	db.NotifyReleaseAvailable,

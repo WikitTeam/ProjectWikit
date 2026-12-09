@@ -55,6 +55,7 @@ type Deps struct {
 	Storage *storage.Set
 	Uploads *quota.Policy
 	Inbox   *inbox.Hub
+	Rooms   *inbox.Hub
 }
 
 type Handler struct {

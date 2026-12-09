@@ -1,0 +1,49 @@
+{{define "chatroom_form.html"}}
+{{template "form_error" .Error}}
+<form method="POST" action="{{esc .Action}}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+  <div class="widget-box narrow">
+    <div class="widget-title"><i class="fas fa-comment"></i><h5>{{t "admin.chatrooms"}}</h5></div>
+    <div class="widget-content">
+      {{template "row_text" dict "n" "name" "k" "admin.f-name" "v" .Room.Name "w" "narrow-4" "h" "admin.h-chatroom-name"}}
+      {{template "row_text" dict "n" "title" "k" "admin.f-title" "v" .Room.Title "w" "narrow-4"}}
+      <div class="control-group">
+        <label class="control-label" for="id_retention_days">{{t "admin.f-retention"}}</label>
+        <div class="controls">
+          <input type="number" id="id_retention_days" name="retention_days" value="{{.Room.RetentionDays}}" min="0" class="narrow-2">
+          <span class="hint">{{t "admin.h-retention"}}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="widget-box">
+    <div class="widget-title"><i class="fas fa-key"></i><h5>{{t "admin.f-chat-access"}}</h5></div>
+    <div class="widget-content">
+      <p class="hint">{{t "admin.h-chat-access"}}</p>
+      <table class="table table-condensed perm-matrix">
+        <thead>
+          <tr>
+            <th>{{t "admin.f-role"}}</th>
+            <th class="opt">{{t "admin.chat-none"}}</th>
+            <th class="opt">{{t "admin.chat-view"}}</th>
+            <th class="opt">{{t "admin.chat-speak"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Roles}}
+          <tr>
+            <td>{{esc .Role.Label}}</td>
+            <td class="opt"><input type="radio" name="access_{{.Role.ID}}" value=""{{if eq .Level ""}} checked{{end}}></td>
+            <td class="opt"><input type="radio" name="access_{{.Role.ID}}" value="view"{{if eq .Level "view"}} checked{{end}}></td>
+            <td class="opt"><input type="radio" name="access_{{.Role.ID}}" value="speak"{{if eq .Level "speak"}} checked{{end}}></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {{template "save_row" dict "back" .Back "del" .Room.ID}}
+</form>
+{{end}}

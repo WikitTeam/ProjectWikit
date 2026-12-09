@@ -13,6 +13,7 @@ const (
 	NotifyNewThreadPost      = "new_thread_post"
 	NotifyNewArticleRevision = "new_article_revision"
 	NotifyForumMention       = "forum_mention"
+	NotifyChatMention        = "chat_mention"
 	NotifyDirectMessage      = "direct_message"
 	NotifyPostLike           = "post_like"
 	NotifyReleaseAvailable   = "release_available"
@@ -31,7 +32,7 @@ var CommentKinds = []string{NotifyNewPostReply, NotifyNewThreadPost, NotifyForum
 
 // A deletion notice carries the only copy of the source, and tickets and
 // welcomes need to be seen, so none of those can be turned off.
-var MutableKinds = []string{NotifyNewArticleRevision, NotifyNewPostReply, NotifyNewThreadPost, NotifyForumMention, NotifyPostLike, NotifyExternal}
+var MutableKinds = []string{NotifyNewArticleRevision, NotifyNewPostReply, NotifyNewThreadPost, NotifyForumMention, NotifyChatMention, NotifyPostLike, NotifyExternal}
 
 const NotifySection = "notify"
 

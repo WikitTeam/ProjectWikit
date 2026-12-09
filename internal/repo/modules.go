@@ -522,6 +522,10 @@ func (m moduleData) SearchForum(f db.ForumSearchFilter, offset, limit int) ([]db
 	return m.repo.db.SearchForum(m.repo.ctx, m.repo.siteID(), f, offset, limit)
 }
 
+func (m moduleData) ChatRoomByName(name string) (*db.ChatRoom, error) {
+	return m.repo.db.ChatRoomByName(m.repo.ctx, m.repo.siteID(), name)
+}
+
 func (m moduleData) WithoutMutes(threadID *int64, actorID *int64, readers []int64) ([]int64, error) {
 	return m.repo.db.WithoutMuted(m.repo.ctx, readers, nil, threadID, actorID)
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/WikitTeam/ProjectWikit/internal/chat"
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
@@ -21,6 +22,7 @@ type contentReportRequest struct {
 	UserID int64  `json:"user_id"`
 	Page   string `json:"page"`
 	PostID int64  `json:"post_id"`
+	ChatID int64  `json:"chat_message_id"`
 	Reason string `json:"reason"`
 }
 
@@ -121,6 +123,26 @@ func (h *Messages) reportContent(r *http.Request, loc *i18n.Localizer, user *db.
 		url := "/forum/t-" + strconv.FormatInt(post.ThreadID, 10) + "#post-" + strconv.FormatInt(post.ID, 10)
 		reportedID = author.ID
 		record = reportRecord(author.DisplayLabel(), loc.T("report-post-line", "url", url)+"\n"+source, post.CreatedAt)
+	case input.ChatID != 0:
+		message, err := h.deps.DB.ChatMessage(ctx, siteID(ctx), input.ChatID)
+		if errors.Is(err, db.ErrNotFound) || (err == nil && message.AuthorID == nil) {
+			return "", 0, errNotFound
+		} else if err != nil {
+			return "", 0, err
+		}
+		room, err := h.deps.DB.ChatRoom(ctx, siteID(ctx), message.RoomID)
+		if err != nil {
+			return "", 0, err
+		}
+		if view, _ := chat.Access(subject, room); !view {
+			return "", 0, errNotFound
+		}
+		author, err := h.deps.DB.UserByID(ctx, *message.AuthorID)
+		if err != nil {
+			return "", 0, err
+		}
+		reportedID = author.ID
+		record = reportRecord(author.DisplayLabel(), loc.T("report-chat-line", "title", room.Label())+"\n"+message.Body, message.CreatedAt)
 	default:
 		return "", 0, deny(http.StatusBadRequest, loc.T("api-missing-reported"))
 	}

@@ -4,7 +4,7 @@ import { t } from '~util/i18n'
 import { wFetch } from './fetch-util'
 import WikidotModal, { addUnmanagedModal, removeUnmanagedModal, showErrorModal, showInfoModal } from './wikidot-modal'
 
-export type ReportTarget = { user_id: number } | { page: string } | { post_id: number }
+export type ReportTarget = { user_id: number } | { page: string } | { post_id: number } | { chat_message_id: number }
 
 const Reason = styled.textarea`
   display: block;

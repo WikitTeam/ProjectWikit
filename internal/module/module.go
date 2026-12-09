@@ -147,6 +147,7 @@ type Data interface {
 	ActiveUsersByNames(names []string) ([]db.User, error)
 
 	Subject(user *db.User) (perms.Subject, error)
+	ChatRoomByName(name string) (*db.ChatRoom, error)
 	ForumSectionObject(s *db.ForumSection) *perms.Object
 	ForumThreadObject(t *db.ForumThread, u *db.User) (*perms.Object, error)
 	ForumPostObject(p *db.ForumThreadPost, thread *perms.Object, u *db.User) *perms.Object

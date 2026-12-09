@@ -53,6 +53,7 @@ function actorTarget(n: INotification): Target | null {
       : n.type === 'new_post_reply' || n.type === 'new_thread_post' || n.type === 'forum_mention' || n.type === 'post_like'
         ? n.author
         : null
+  if (n.type === 'chat_mention') return { user_id: n.sender_id }
   return actor?.id && actor.type !== 'system' ? { user_id: actor.id } : null
 }
 
@@ -281,6 +282,18 @@ const Notification: React.FC<Props> = ({ notification, full }) => {
       )
     } else if (notification.type === 'sanction_lifted') {
       return <Styled.TypeName>{t(`notifications.item.sanction-lifted-${notification.kind}`)}</Styled.TypeName>
+    } else if (notification.type === 'chat_mention') {
+      return (
+        <>
+          <Styled.TypeName>{t('notifications.item.chat-mention', { sender: notification.sender_name, room: notification.room_title })}</Styled.TypeName>
+          <Styled.PostContent>{notification.preview}</Styled.PostContent>
+          {notification.page && (
+            <Styled.PostName>
+              <a href={`${base}/${notification.page}`}>{t('notifications.item.view-chat')}</a>
+            </Styled.PostName>
+          )}
+        </>
+      )
     } else if (notification.type === 'direct_message') {
       return (
         <>

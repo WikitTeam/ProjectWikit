@@ -16,6 +16,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/admin"
 	"github.com/WikitTeam/ProjectWikit/internal/articlepage"
 	"github.com/WikitTeam/ProjectWikit/internal/auth"
+	"github.com/WikitTeam/ProjectWikit/internal/chat"
 	"github.com/WikitTeam/ProjectWikit/internal/config"
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
@@ -58,6 +59,7 @@ type pageStack struct {
 	notifyAPI     http.Handler
 	subscribeAPI  http.Handler
 	messageAPI    http.Handler
+	chatAPI       http.Handler
 	userAPI       http.Handler
 	adminAPI      http.Handler
 	login         http.Handler
@@ -78,6 +80,7 @@ type pageStack struct {
 	unresolved    http.Handler
 	resolve       func(http.Handler) http.Handler
 	inbox         *inbox.Hub
+	rooms         *inbox.Hub
 	close         func()
 }
 
@@ -113,9 +116,10 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	})
 	items := localitem.Deps{DB: conn, Engine: engine, Bundle: bundle, Icons: icons, Log: log}
 	hub := inbox.New()
+	rooms := inbox.NewSized(chat.MaxListeners)
 	api := webapi.Deps{DB: conn, Trust: trust, Engine: engine, Bundle: bundle, Icons: icons,
 		Tokens:  token.Generator{Secret: secret},
-		Storage: files, Uploads: uploads, Inbox: hub, Log: log}
+		Storage: files, Uploads: uploads, Inbox: hub, Rooms: rooms, Log: log}
 
 	profiles := userpage.Deps{
 		DB: conn, Engine: engine, Bundle: bundle, Icons: icons,
@@ -140,6 +144,8 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		subscribeAPI:  webapi.NewSubscriptions(api, next),
 		messageAPI:    webapi.NewMessages(api, next),
 		inbox:         hub,
+		rooms:         rooms,
+		chatAPI:       webapi.NewChat(api, next),
 		userAPI:       webapi.NewUsers(api, next),
 		adminAPI:      webapi.NewAdmin(api, next),
 		login:         next,
@@ -222,6 +228,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.notifyAPI = resolved(stack.notifyAPI)
 	stack.subscribeAPI = resolved(stack.subscribeAPI)
 	stack.messageAPI = resolved(stack.messageAPI)
+	stack.chatAPI = resolved(stack.chatAPI)
 	stack.userAPI = resolved(stack.userAPI)
 	stack.adminAPI = resolved(stack.adminAPI)
 	stack.favesAPI = resolved(stack.favesAPI)

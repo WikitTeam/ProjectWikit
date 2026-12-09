@@ -16,6 +16,7 @@ type Info struct {
 var registry = map[string]Info{
 	"applicationform":      {Name: "applicationform"},
 	"button":               {Name: "button", Inline: true},
+	"chatroom":             {Name: "chatroom"},
 	"comments":             {Name: "comments"},
 	"countpages":           {Name: "countpages", HasContent: true, ItemBody: true},
 	"css":                  {Name: "css", HasContent: true},

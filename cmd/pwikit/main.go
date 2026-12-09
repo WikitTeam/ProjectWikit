@@ -400,6 +400,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	notifyAPI := served(stack.notifyAPI)
 	subscribeAPI := served(stack.subscribeAPI)
 	messageAPI := served(stack.messageAPI)
+	chatAPI := served(stack.chatAPI)
 	userAPI := served(stack.userAPI)
 	adminAPI := served(stack.adminAPI)
 	login := served(stack.login)
@@ -459,6 +460,8 @@ func serve(ctx context.Context, args []string) (err error) {
 		// Compression and the update banner both hold the whole response back,
 		// so the stream is kept out of them.
 		webapi.MessagesStreamPath:       respheader.VaryCookie(site.NewHostRules(conn, listenPort(*o.listen), stack.messageAPI, stack.unresolved)),
+		webapi.ChatPrefix:               chatAPI,
+		webapi.ChatStreamPath:           respheader.VaryCookie(site.NewHostRules(conn, listenPort(*o.listen), stack.chatAPI, stack.unresolved)),
 		webapi.UsersPath:                userAPI,
 		webapi.UsersPrefix:              userAPI,
 		webapi.AdminPrefix:              adminAPI,
@@ -542,7 +545,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		Handler:   handler,
 		Logger:    log,
 
-		OnShutdown: stack.inbox.Close,
+		OnShutdown: func() { stack.inbox.Close(); stack.rooms.Close() },
 	}
 	stopHealth, err := serveHealth(p, serving, conn, handler, log)
 	if err != nil {

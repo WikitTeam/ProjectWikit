@@ -138,6 +138,7 @@ var groups = []struct {
 		{sectionSlug, "fa-list-alt"},
 		{categorySlug, "fa-th-list"},
 		{recentPostSlug, "fa-comment-dots"},
+		{chatroomSlug, "fa-comment"},
 	}},
 	{"queue", "admin.group-queue", "fa-flag", []railEntry{
 		{reportSlug, "fa-exclamation-triangle"},
