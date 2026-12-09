@@ -63,8 +63,8 @@ async function build() {
   }
 
   const baseConfigJS = {
-    entryPoints: ['index.tsx'],
-    outfile: '../static/app.js',
+    entryPoints: { app: 'index.tsx', 'site-frame': 'site-frame.tsx' },
+    outdir: '../static',
     bundle: true,
     minify: true,
     sourcemap: true,

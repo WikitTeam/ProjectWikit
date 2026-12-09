@@ -21,6 +21,7 @@ import (
 
 	"github.com/WikitTeam/ProjectWikit/internal/account"
 	"github.com/WikitTeam/ProjectWikit/internal/admin"
+	"github.com/WikitTeam/ProjectWikit/internal/articlepage"
 	"github.com/WikitTeam/ProjectWikit/internal/backup"
 	"github.com/WikitTeam/ProjectWikit/internal/compress"
 	"github.com/WikitTeam/ProjectWikit/internal/config"
@@ -424,6 +425,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	goHandlers := map[string]http.Handler{
 		"/-/":                        served(stack.systemMissing),
 		"/pw-api/":                   notFound,
+		articlepage.FramePath:        served(stack.siteFrame),
 		static.Prefix:                static.New(assets, notFound),
 		site.ThemePrefix:             respheader.VaryCookie(site.NewHostRules(conn, listenPort(*o.listen), site.NewThemeFiles(files), notFound)),
 		media.Prefix:                 respheader.VaryCookie(mediaHandler),

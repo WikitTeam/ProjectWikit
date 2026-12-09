@@ -77,6 +77,7 @@ type Data struct {
 
 	NavTop  string
 	NavSide string
+	Framed  bool
 
 	Title         string
 	Content       string
@@ -108,6 +109,10 @@ func New(loc *i18n.Localizer, assets *static.Assets) *Renderer {
 
 func (r *Renderer) Page(w io.Writer, d Data) error {
 	return tmpl.ExecuteTemplate(w, "page.html", view{Data: d, r: r})
+}
+
+func (r *Renderer) SiteFrame(w io.Writer, d Data) error {
+	return tmpl.ExecuteTemplate(w, "site_frame.html", view{Data: d, r: r})
 }
 
 func (r *Renderer) Print(w io.Writer, d Data) error {

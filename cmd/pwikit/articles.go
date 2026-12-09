@@ -47,6 +47,7 @@ import (
 
 type pageStack struct {
 	articles      http.Handler
+	siteFrame     http.Handler
 	code          http.Handler
 	html          http.Handler
 	theme         http.Handler
@@ -128,6 +129,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 
 	stack := &pageStack{
 		articles:      pages,
+		siteFrame:     pages.SiteFrame(),
 		code:          localitem.NewCode(items),
 		html:          localitem.NewHTML(items),
 		theme:         localitem.NewTheme(items),
@@ -234,6 +236,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.favesAPI = resolved(stack.favesAPI)
 	stack.ownRowsAPI = resolved(stack.ownRowsAPI)
 	stack.articles = resolved(stack.articles)
+	stack.siteFrame = resolved(stack.siteFrame)
 	stack.systemMissing = resolved(shell.SystemNotFound(bundle, static.NewAssets(assets)))
 	return stack, nil
 }

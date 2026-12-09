@@ -58,24 +58,7 @@
         <div id="container-wrap-wrap">
             <div id="container-wrap">
                 <div id="container">
-                    <div id="header">
-                        <h1><a href="/"><span>{{esc .SiteName}}</span></a></h1>
-                        <h2><span>{{esc .SiteHeadline}}</span></h2>
-                        <div id="search-top-box" class="form-search">
-                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
-                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="{{esc (.T "page.search-placeholder")}}">
-                                <input class="button btn" type="submit" value="{{esc (.T "page.search-submit")}}">
-                            </form>
-                        </div>
-                        <div id="top-bar">
-                            {{.NavTop}}
-                        </div>
-                        <div id="login-status" data-config="{{esc .LoginStatusConfig}}">
-                        </div>
-                        <div id="header-extra-div-1"></div>
-                        <div id="header-extra-div-2"></div>
-                        <div id="header-extra-div-3"></div>
-                    </div>
+                    {{template "site-header" .}}
                     <div id="content-wrap">
                         <div id="side-bar">
                             {{.NavSide}}

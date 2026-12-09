@@ -1,0 +1,38 @@
+{{define "site-header"}}<div id="header">
+                        <h1><a href="/"><span>{{esc .SiteName}}</span></a></h1>
+                        <h2><span>{{esc .SiteHeadline}}</span></h2>
+                        <div id="search-top-box" class="form-search">
+                            <form id="search-top-box-form" class="w-ref-form" data-target-page="search:site">
+                                <input id="search-top-box-input" class="text search-query" type="text" name="q" placeholder="{{esc (.T "page.search-placeholder")}}">
+                                <input class="button btn" type="submit" value="{{esc (.T "page.search-submit")}}">
+                            </form>
+                        </div>
+                        <div id="top-bar">
+                            {{.NavTop}}
+                        </div>
+                        <div id="login-status" data-config="{{esc .LoginStatusConfig}}">
+                        </div>
+                        <div id="header-extra-div-1"></div>
+                        <div id="header-extra-div-2"></div>
+                        <div id="header-extra-div-3"></div>
+                    </div>{{end}}
+<link rel="stylesheet" type="text/css" href="{{esc (.Asset "fontawesome/css/all.css")}}">
+{{if not .NoBaseStyle}}<link rel="stylesheet" type="text/css" href="{{esc (.Asset "wikidot-base.css")}}">{{end}}
+<link rel="stylesheet" type="text/css" href="{{esc (.Asset "app.css")}}">
+{{if .ThemeURL}}<link rel="stylesheet" type="text/css" href="{{esc .ThemeURL}}">{{end}}
+{{range .ComputedStyles}}<style class="computed-style">{{.}}</style>
+{{end}}<div id="skrollr-body">
+    <div id="container-wrap-wrap">
+        <div id="container-wrap">
+            <div id="container">
+                {{template "site-header" .}}
+                {{if .Framed}}<div id="content-wrap">
+                    <div id="side-bar">
+                        {{.NavSide}}
+                    </div>
+                    <div id="main-content"><slot></slot></div>
+                </div>{{end}}
+            </div>
+        </div>
+    </div>
+</div>
