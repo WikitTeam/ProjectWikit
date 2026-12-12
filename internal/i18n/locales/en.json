@@ -917,6 +917,7 @@
   "module-listpages-pager-next": "next&nbsp;&raquo;",
   "module-listpages-pager-prev": "&laquo;&nbsp;previous",
   "module-listusers-anonymous": "@@[anonymous]@@",
+  "module-listwikis-bad": "Invalid ListWikis parameters. Check order and limit, and set category when using _field conditions.",
   "module-members-no-role": "Role \"{name}\" doesn't exist",
   "module-membership-failed": "Incorrect password.",
   "module-membership-ok": "Password accepted. Your role has been granted.",

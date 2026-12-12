@@ -917,6 +917,7 @@
   "module-listpages-pager-next": "下一页&nbsp;&raquo;",
   "module-listpages-pager-prev": "&laquo;&nbsp;上一页",
   "module-listusers-anonymous": "@@[匿名]@@",
+  "module-listwikis-bad": "ListWikis 模块参数无效。请检查 order、limit，并确认使用 _字段 条件时已指定 category。",
   "module-members-no-role": "身份组 \"{name}\" 不存在",
   "module-membership-failed": "密码不正确。",
   "module-membership-ok": "密码正确，身份组已发放。",

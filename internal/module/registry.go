@@ -34,6 +34,7 @@ var registry = map[string]Info{
 	"input":                {Name: "input", HasContent: true},
 	"interwiki":            {Name: "interwiki", HasContent: true, Removed: true},
 	"listpages":            {Name: "listpages", HasContent: true, ItemBody: true},
+	"listwikis":            {Name: "listwikis", HasContent: true, ItemBody: true},
 	"listusers":            {Name: "listusers", HasContent: true, ItemBody: true},
 	"members":              {Name: "members", HasContent: true, ItemBody: true},
 	"membershipapply":      {Name: "membershipapply"},
@@ -56,6 +57,7 @@ var registry = map[string]Info{
 	"tagcloud":             {Name: "tagcloud"},
 	"themepreviewer":       {Name: "themepreviewer"},
 	"time":                 {Name: "time", HasContent: true, ItemBody: true},
+	"totalwiki":            {Name: "totalwiki", HasContent: true, ItemBody: true},
 	"wantedpages":          {Name: "wantedpages"},
 }
 

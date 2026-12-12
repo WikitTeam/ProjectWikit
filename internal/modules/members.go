@@ -41,6 +41,10 @@ func renderMembers(env module.Env, params map[string]string, body string) (strin
 	if err != nil {
 		return "", err
 	}
+	// A bare number, so it takes the styling of whatever block it sits in.
+	if strings.EqualFold(strings.TrimSpace(params["count"]), "true") {
+		return strconv.Itoa(total), nil
+	}
 	totalPages := (total + perPage - 1) / perPage
 	current := membersPage(pc.PathParams, totalPages)
 

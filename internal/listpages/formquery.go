@@ -106,6 +106,22 @@ func selectByForm(src Source, q Query, rows []db.Article) ([]db.Article, error) 
 	return kept, nil
 }
 
+// A module listing something else filters its pages on the same _field terms
+// a listing takes.
+func FormConds(params map[string]string) []FormCond {
+	p := parser{params: params}
+	p.parseFormFields()
+	return p.out.FormConds
+}
+
+func MatchesForm(src Source, row db.Article, conds []FormCond) (bool, error) {
+	values, def, err := formValuesOf(src, row)
+	if err != nil {
+		return false, err
+	}
+	return matchesAll(def, values, conds), nil
+}
+
 func formValuesOf(src Source, row db.Article) (map[string]string, *form.Definition, error) {
 	def, err := src.CategoryForm(row.Category)
 	if err != nil {

@@ -241,3 +241,31 @@ func TestMembersAllListsTheInstance(t *testing.T) {
 		t.Errorf("Members() all = false, want true")
 	}
 }
+
+func TestMembersCountRendersOnlyTheTotal(t *testing.T) {
+	data := &memberData{all: someMembers(3)}
+	got, err := renderMembers(membersEnv(t, data), map[string]string{"count": "true", "perpage": "1"}, "%%id%%")
+	if err != nil {
+		t.Fatalf("renderMembers() err = %v, want nil", err)
+	}
+	if got != "3" {
+		t.Errorf("renderMembers(count) = %q, want %q", got, "3")
+	}
+	if data.limit != 0 {
+		t.Errorf("Members() limit = %d, want no call", data.limit)
+	}
+}
+
+func TestMembersCountKeepsTheFilters(t *testing.T) {
+	data := &memberData{all: someMembers(2), role: &roles.Role{ID: 42, Slug: "staff"}}
+	params := map[string]string{"count": "true", "all": "true", "role": "staff"}
+	if _, err := renderMembers(membersEnv(t, data), params, ""); err != nil {
+		t.Fatalf("renderMembers() err = %v, want nil", err)
+	}
+	if !data.lastAll {
+		t.Errorf("MemberCount() all = false, want true")
+	}
+	if data.lastRole == nil || *data.lastRole != 42 {
+		t.Errorf("MemberCount() roleID = %v, want 42", data.lastRole)
+	}
+}
