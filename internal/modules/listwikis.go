@@ -226,6 +226,10 @@ func renderTotalWiki(env module.Env, _ map[string]string, body string) (string, 
 	if err != nil {
 		return "", err
 	}
+	accounts, err := env.Data.AccountCount()
+	if err != nil {
+		return "", err
+	}
 	members, err := env.Data.WikiMemberCount()
 	if err != nil {
 		return "", err
@@ -238,7 +242,7 @@ func renderTotalWiki(env module.Env, _ map[string]string, body string) (string, 
 		posts += w.Posts
 	}
 	totals := map[string]int{
-		"users": users, "members": members, "wikis": len(wikis), "pages": pages,
+		"users": users, "accounts": accounts, "members": members, "wikis": len(wikis), "pages": pages,
 		"edits": edits, "files": files, "posts": posts,
 	}
 	source := page.ApplyTemplate(strings.Trim(body, "\n"), func(name string) (string, bool) {

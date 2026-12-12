@@ -13,16 +13,19 @@ import (
 
 type wikiData struct {
 	*listData
-	wikis   []db.Wiki
-	users   int
-	members int
-	form    *form.Definition
-	sources map[int64]string
+	wikis    []db.Wiki
+	users    int
+	accounts int
+	members  int
+	form     *form.Definition
+	sources  map[int64]string
 }
 
 func (d *wikiData) Wikis() ([]db.Wiki, error) { return slices.Clone(d.wikis), nil }
 
 func (d *wikiData) UserCount() (int, error) { return d.users, nil }
+
+func (d *wikiData) AccountCount() (int, error) { return d.accounts, nil }
 
 func (d *wikiData) WikiMemberCount() (int, error) { return d.members, nil }
 
@@ -133,14 +136,14 @@ func TestParseListWikisRefuses(t *testing.T) {
 }
 
 func TestTotalWikiSums(t *testing.T) {
-	data := &wikiData{listData: &listData{}, wikis: sampleWikis(), users: 42, members: 9}
+	data := &wikiData{listData: &listData{}, wikis: sampleWikis(), users: 42, accounts: 50, members: 9}
 	env, seen := wikiEnv(t, data)
 
-	body := "%%users%% %%members%% %%wikis%% %%pages%% %%edits%% %%files%% %%posts%% %%other%%"
+	body := "%%users%% %%accounts%% %%members%% %%wikis%% %%pages%% %%edits%% %%files%% %%posts%% %%other%%"
 	if _, err := module.Render(env, "totalwiki", nil, body); err != nil {
 		t.Fatalf("Render(totalwiki) err = %v, want nil", err)
 	}
-	want := "42 9 3 313 954 7 13 %%other%%"
+	want := "42 50 9 3 313 954 7 13 %%other%%"
 	if len(*seen) != 1 || (*seen)[0] != want {
 		t.Errorf("rendered sources = %q, want [%q]", *seen, want)
 	}

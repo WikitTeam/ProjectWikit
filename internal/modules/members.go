@@ -36,8 +36,10 @@ func renderMembers(env module.Env, params map[string]string, body string) (strin
 	}
 
 	all := strings.EqualFold(strings.TrimSpace(params["all"]), "true")
+	usersOnly := strings.EqualFold(strings.TrimSpace(params["users"]), "true")
+	newest := strings.EqualFold(strings.TrimSpace(params["order"]), "newest")
 	perPage := membersPerPage(params)
-	total, err := env.Data.MemberCount(all, roleID)
+	total, err := env.Data.MemberCount(all, roleID, usersOnly)
 	if err != nil {
 		return "", err
 	}
@@ -48,7 +50,7 @@ func renderMembers(env module.Env, params map[string]string, body string) (strin
 	totalPages := (total + perPage - 1) / perPage
 	current := membersPage(pc.PathParams, totalPages)
 
-	members, err := env.Data.Members(all, roleID, (current-1)*perPage, perPage)
+	members, err := env.Data.Members(all, roleID, usersOnly, newest, (current-1)*perPage, perPage)
 	if err != nil {
 		return "", err
 	}

@@ -59,15 +59,22 @@ func (d *DB) Wikis(ctx context.Context) ([]Wiki, error) {
 var qUserCount = register("UserCount", `
 SELECT count(*)
 FROM web_user u
-WHERE u.type <> 'bot' AND u.type <> 'system' AND u.password NOT LIKE '!%'
-  AND CASE WHEN u.inactive_until IS NULL THEN u.is_active ELSE u.inactive_until <= now() END`)
+WHERE `+realUser)
 
-// Bots, unclaimed imports and disabled accounts are not people using the
-// instance, so they stay out of the count.
 func (d *DB) UserCount(ctx context.Context) (int, error) {
 	var n int
 	if err := d.pool.QueryRow(ctx, qUserCount).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count users: %w", err)
+	}
+	return n, nil
+}
+
+var qAccountCount = register("AccountCount", `SELECT count(*) FROM web_user`)
+
+func (d *DB) AccountCount(ctx context.Context) (int, error) {
+	var n int
+	if err := d.pool.QueryRow(ctx, qAccountCount).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count accounts: %w", err)
 	}
 	return n, nil
 }

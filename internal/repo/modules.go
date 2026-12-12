@@ -406,12 +406,12 @@ func (m moduleData) UsersByIDs(ids []int64) ([]db.User, error) {
 	return m.repo.db.UsersByIDs(m.repo.ctx, ids)
 }
 
-func (m moduleData) Members(all bool, roleID *int64, offset, limit int) ([]db.Member, error) {
-	return m.repo.db.Members(m.repo.ctx, m.memberSite(all), roleID, offset, limit)
+func (m moduleData) Members(all bool, roleID *int64, usersOnly, newest bool, offset, limit int) ([]db.Member, error) {
+	return m.repo.db.Members(m.repo.ctx, m.memberSite(all), roleID, usersOnly, newest, offset, limit)
 }
 
-func (m moduleData) MemberCount(all bool, roleID *int64) (int, error) {
-	return m.repo.db.MemberCount(m.repo.ctx, m.memberSite(all), roleID)
+func (m moduleData) MemberCount(all bool, roleID *int64, usersOnly bool) (int, error) {
+	return m.repo.db.MemberCount(m.repo.ctx, m.memberSite(all), roleID, usersOnly)
 }
 
 func (m moduleData) RoleByRef(ref string) (*roles.Role, error) {
@@ -553,5 +553,7 @@ func (m moduleData) memberSite(all bool) *int64 {
 func (m moduleData) Wikis() ([]db.Wiki, error) { return m.repo.db.Wikis(m.repo.ctx) }
 
 func (m moduleData) UserCount() (int, error) { return m.repo.db.UserCount(m.repo.ctx) }
+
+func (m moduleData) AccountCount() (int, error) { return m.repo.db.AccountCount(m.repo.ctx) }
 
 func (m moduleData) WikiMemberCount() (int, error) { return m.repo.db.WikiMemberCount(m.repo.ctx) }

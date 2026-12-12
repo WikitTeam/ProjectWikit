@@ -15,25 +15,27 @@ import (
 
 type memberData struct {
 	module.Data
-	all      []db.Member
-	role     *roles.Role
-	roleErr  error
-	lastRole *int64
-	lastAll  bool
-	offset   int
-	limit    int
+	all       []db.Member
+	role      *roles.Role
+	roleErr   error
+	lastRole  *int64
+	lastAll   bool
+	lastUsers bool
+	newest    bool
+	offset    int
+	limit     int
 }
 
-func (d *memberData) Members(all bool, roleID *int64, offset, limit int) ([]db.Member, error) {
-	d.lastAll, d.lastRole, d.offset, d.limit = all, roleID, offset, limit
+func (d *memberData) Members(all bool, roleID *int64, usersOnly, newest bool, offset, limit int) ([]db.Member, error) {
+	d.lastAll, d.lastRole, d.lastUsers, d.newest, d.offset, d.limit = all, roleID, usersOnly, newest, offset, limit
 	if offset >= len(d.all) {
 		return nil, nil
 	}
 	return d.all[offset:min(offset+limit, len(d.all))], nil
 }
 
-func (d *memberData) MemberCount(all bool, roleID *int64) (int, error) {
-	d.lastAll, d.lastRole = all, roleID
+func (d *memberData) MemberCount(all bool, roleID *int64, usersOnly bool) (int, error) {
+	d.lastAll, d.lastRole, d.lastUsers = all, roleID, usersOnly
 	return len(d.all), nil
 }
 
@@ -267,5 +269,38 @@ func TestMembersCountKeepsTheFilters(t *testing.T) {
 	}
 	if data.lastRole == nil || *data.lastRole != 42 {
 		t.Errorf("MemberCount() roleID = %v, want 42", data.lastRole)
+	}
+}
+
+func TestMembersUsersParam(t *testing.T) {
+	cases := []struct {
+		params map[string]string
+		want   bool
+	}{
+		{map[string]string{"all": "true"}, false},
+		{map[string]string{"all": "true", "users": "true"}, true},
+		{map[string]string{"users": "TRUE", "count": "true"}, true},
+	}
+	for _, c := range cases {
+		data := &memberData{all: someMembers(2)}
+		if _, err := renderMembers(membersEnv(t, data), c.params, "%%id%%"); err != nil {
+			t.Fatalf("renderMembers(%v) err = %v, want nil", c.params, err)
+		}
+		if data.lastUsers != c.want {
+			t.Errorf("renderMembers(%v) usersOnly = %v, want %v", c.params, data.lastUsers, c.want)
+		}
+	}
+}
+
+func TestMembersOrderParam(t *testing.T) {
+	cases := map[string]bool{"": false, "newest": true, "NEWEST": true, "oldest": false}
+	for order, want := range cases {
+		data := &memberData{all: someMembers(2)}
+		if _, err := renderMembers(membersEnv(t, data), map[string]string{"order": order}, "%%id%%"); err != nil {
+			t.Fatalf("renderMembers(order=%q) err = %v, want nil", order, err)
+		}
+		if data.newest != want {
+			t.Errorf("renderMembers(order=%q) newest = %v, want %v", order, data.newest, want)
+		}
 	}
 }

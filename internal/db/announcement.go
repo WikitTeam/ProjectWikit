@@ -17,8 +17,7 @@ const NotifyAnnouncement = "announcement"
 var qAnnouncementAudience = register("AnnouncementAudience", `
 SELECT u.id
 FROM web_user u
-WHERE u.type <> 'bot' AND u.type <> 'system' AND u.password NOT LIKE '!%'
-  AND CASE WHEN u.inactive_until IS NULL THEN u.is_active ELSE u.inactive_until <= now() END
+WHERE `+realUser+`
   AND ($1::bigint IS NULL
     OR EXISTS (SELECT 1 FROM web_user_roles ur JOIN web_role r ON r.id = ur.role_id
                WHERE ur.user_id = u.id AND r.site_id = $1))

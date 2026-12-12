@@ -20,7 +20,13 @@ type Member struct {
 var memberFilter = `
 WHERE ($1::bigint IS NULL
    OR EXISTS (SELECT 1 FROM web_user_roles ur WHERE ur.user_id = u.id AND ur.role_id = $1))
-  AND ($2::bigint IS NULL OR ` + siteMember("u.id", "$2") + `)`
+  AND ($2::bigint IS NULL OR ` + siteMember("u.id", "$2") + `)
+  AND (NOT $3::boolean OR ` + realUser + `)`
+
+// Bots, unclaimed imports and disabled accounts hold a row without being anyone
+// who uses the instance.
+const realUser = `(u.type <> 'bot' AND u.type <> 'system' AND u.password NOT LIKE '!%'
+  AND CASE WHEN u.inactive_until IS NULL THEN u.is_active ELSE u.inactive_until <= now() END)`
 
 // Accounts are shared by every site of an instance, so a site's own people are
 // the ones holding one of its roles or its superuser grant.
@@ -34,15 +40,28 @@ var qMembers = register("Members", `
 SELECT `+prefixed("u", userColumns)+`, u.date_joined
 FROM web_user u`+memberFilter+`
 ORDER BY u.id
-OFFSET $3
-LIMIT $4`)
+OFFSET $4
+LIMIT $5`)
+
+// Imported accounts keep the date they joined the old wiki, so the newest are
+// found by that date rather than by the highest numbers.
+var qMembersNewest = register("MembersNewest", `
+SELECT `+prefixed("u", userColumns)+`, u.date_joined
+FROM web_user u`+memberFilter+`
+ORDER BY u.date_joined DESC, u.id DESC
+OFFSET $4
+LIMIT $5`)
 
 var qMemberCount = register("MemberCount", `
 SELECT count(*)
 FROM web_user u`+memberFilter)
 
-func (d *DB) Members(ctx context.Context, siteID, roleID *int64, offset, limit int) ([]Member, error) {
-	rows, err := d.pool.Query(ctx, qMembers, roleID, siteID, offset, limit)
+func (d *DB) Members(ctx context.Context, siteID, roleID *int64, usersOnly, newest bool, offset, limit int) ([]Member, error) {
+	query := qMembers
+	if newest {
+		query = qMembersNewest
+	}
+	rows, err := d.pool.Query(ctx, query, roleID, siteID, usersOnly, offset, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list members: %w", err)
 	}
@@ -64,9 +83,9 @@ func (d *DB) Members(ctx context.Context, siteID, roleID *int64, offset, limit i
 	return out, nil
 }
 
-func (d *DB) MemberCount(ctx context.Context, siteID, roleID *int64) (int, error) {
+func (d *DB) MemberCount(ctx context.Context, siteID, roleID *int64, usersOnly bool) (int, error) {
 	var total int
-	if err := d.pool.QueryRow(ctx, qMemberCount, roleID, siteID).Scan(&total); err != nil {
+	if err := d.pool.QueryRow(ctx, qMemberCount, roleID, siteID, usersOnly).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count members: %w", err)
 	}
 	return total, nil
