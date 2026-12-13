@@ -13,6 +13,7 @@ func testFS() fstest.MapFS {
 		"app.css":            {Data: []byte("body{}")},
 		"images/logo.png":    {Data: []byte("\x89PNG")},
 		"fonts/x.unknownext": {Data: []byte("blob")},
+		"site-frame.js":      {Data: []byte("frame()")},
 	}
 }
 
@@ -53,6 +54,23 @@ func TestServesEmbeddedFile(t *testing.T) {
 	}
 	if got := resp.Header.Get("Last-Modified"); got != "" {
 		t.Errorf("Last-Modified = %q, want %q", got, "")
+	}
+}
+
+func TestFrameScriptRevalidates(t *testing.T) {
+	next, _ := forwarded()
+	h := New(testFS(), next)
+	resp := get(t, h, Prefix+"site-frame.js")
+	if got := resp.Header.Get("Cache-Control"); got != frameCacheControl {
+		t.Errorf("Cache-Control = %q, want %q", got, frameCacheControl)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, Prefix+"site-frame.js", nil)
+	req.Header.Set("If-None-Match", resp.Header.Get("ETag"))
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Errorf("StatusCode with matching ETag = %d, want %d", rec.Code, http.StatusNotModified)
 	}
 }
 

@@ -146,7 +146,7 @@ async function fill(root: ShadowRoot, side: string | null) {
   const after: Node[] = body.querySelector('slot') ? [] : [document.createElement('slot')]
   root.prepend(...sheets)
   await Promise.all(ready)
-  root.querySelectorAll(':scope > slot').forEach(slot => slot.remove())
+  Array.from(root.children).forEach(child => child instanceof HTMLSlotElement && child.remove())
   root.append(body, ...after)
 
   if (!document.getElementById('w-modals')) {

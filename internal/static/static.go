@@ -16,6 +16,10 @@ import (
 const (
 	Prefix       = "/-/static/"
 	cacheControl = "max-age=60, public"
+	// Mounted programs link the frame script at a fixed address with no build
+	// hash, so a cached copy would outlive every update to it.
+	frameCacheControl = "no-cache, public"
+	frameScript       = "site-frame.js"
 )
 
 type Handler struct {
@@ -45,7 +49,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", contentType(name))
-	w.Header().Set("Cache-Control", cacheControl)
+	if name == frameScript {
+		w.Header().Set("Cache-Control", frameCacheControl)
+	} else {
+		w.Header().Set("Cache-Control", cacheControl)
+	}
 	// Pages on media_domain load these from the other origin, so the bundle has
 	// to be readable cross-origin.
 	w.Header().Set("Access-Control-Allow-Origin", "*")
