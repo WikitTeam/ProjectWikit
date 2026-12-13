@@ -60,6 +60,7 @@ const GROUPS: Tool[][] = [
     },
     { id: 'code', icon: 'fa-code', action: { kind: 'block', open: () => '[[code]]', close: '[[/code]]' } },
     { id: 'footnote', icon: 'fa-asterisk', action: { kind: 'wrap', before: '[[footnote]]', after: '[[/footnote]]' } },
+    { id: 'rate', icon: 'fa-star', action: { kind: 'insert', text: '[[module Rate]]' } },
   ],
 ]
 
