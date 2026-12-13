@@ -241,3 +241,43 @@ func ctxSiteID(ctx context.Context) int64 {
 	}
 	return 0
 }
+
+func ReadablePosts(ctx context.Context, d *db.DB, sites []db.Site, viewer *db.User) (categoryIDs, commentSites []int64, err error) {
+	now := time.Now()
+	for i := range sites {
+		one := &sites[i]
+		resolver := NewPermsOn(ctx, d, one)
+		subject, err := resolver.Subject(viewer, now)
+		if err != nil {
+			return nil, nil, err
+		}
+		sections, err := d.ForumSections(ctx, one.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		readable := map[int64]bool{}
+		for i := range sections {
+			granted := perms.Resolve(subject, resolver.ForumSection(&sections[i]))
+			readable[sections[i].ID] = granted.Has(perms.ViewForumThreads) && granted.Has(perms.ViewForumPosts)
+		}
+		sitewide := perms.Resolve(subject, nil).Has(perms.ViewForumCategories)
+		categories, err := d.ForumCategories(ctx, one.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		comments := false
+		for _, c := range categories {
+			if c.IsForComments {
+				comments = comments || sitewide
+				continue
+			}
+			if readable[c.SectionID] {
+				categoryIDs = append(categoryIDs, c.ID)
+			}
+		}
+		if comments {
+			commentSites = append(commentSites, one.ID)
+		}
+	}
+	return categoryIDs, commentSites, nil
+}

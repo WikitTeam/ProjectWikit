@@ -21,7 +21,6 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/listpages"
 	"github.com/WikitTeam/ProjectWikit/internal/page"
 	"github.com/WikitTeam/ProjectWikit/internal/pagerender"
-	"github.com/WikitTeam/ProjectWikit/internal/perms"
 	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
 	"github.com/WikitTeam/ProjectWikit/internal/repo"
@@ -473,46 +472,15 @@ func (h *Handler) posts(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	if err != nil {
 		return shell.ProfileFeed{}, err
 	}
-	now := time.Now()
-
-	var ids, commentSites []int64
-	for i := range sites.all {
-		one := &sites.all[i]
-		if span.site != nil && one.ID != *span.site {
-			continue
+	var on []db.Site
+	for _, one := range sites.all {
+		if span.site == nil || one.ID == *span.site {
+			on = append(on, one)
 		}
-		subject, err := repo.NewPermsOn(ctx, h.deps.DB, one).Subject(viewer, now)
-		if err != nil {
-			return shell.ProfileFeed{}, err
-		}
-		resolver := repo.NewPermsOn(ctx, h.deps.DB, one)
-		sections, err := h.deps.DB.ForumSections(ctx, one.ID)
-		if err != nil {
-			return shell.ProfileFeed{}, err
-		}
-		readable := map[int64]bool{}
-		for i := range sections {
-			granted := perms.Resolve(subject, resolver.ForumSection(&sections[i]))
-			readable[sections[i].ID] = granted.Has(perms.ViewForumThreads) && granted.Has(perms.ViewForumPosts)
-		}
-		sitewide := perms.Resolve(subject, nil).Has(perms.ViewForumCategories)
-		categories, err := h.deps.DB.ForumCategories(ctx, one.ID)
-		if err != nil {
-			return shell.ProfileFeed{}, err
-		}
-		comments := false
-		for _, c := range categories {
-			if c.IsForComments {
-				comments = comments || sitewide
-				continue
-			}
-			if readable[c.SectionID] {
-				ids = append(ids, c.ID)
-			}
-		}
-		if comments {
-			commentSites = append(commentSites, one.ID)
-		}
+	}
+	ids, commentSites, err := repo.ReadablePosts(ctx, h.deps.DB, on, viewer)
+	if err != nil {
+		return shell.ProfileFeed{}, err
 	}
 
 	offset, limit := 0, span.limit

@@ -16,6 +16,7 @@ type SiteChangeFilter struct {
 	Hidden []string
 
 	AllSites     bool
+	Sites        []int64
 	HiddenBySite map[int64][]string
 
 	Types []string
@@ -48,6 +49,9 @@ type SiteChange struct {
 // so asking for one type has to reach both places.
 func (f SiteChangeFilter) build(b *listBuilder) string {
 	if f.AllSites {
+		if len(f.Sites) > 0 {
+			b.where = append(b.where, "a.site_id = ANY("+b.arg(f.Sites)+")")
+		}
 		for _, id := range slices.Sorted(maps.Keys(f.HiddenBySite)) {
 			if hidden := f.HiddenBySite[id]; len(hidden) > 0 {
 				b.where = append(b.where, "NOT (a.site_id = "+b.arg(id)+" AND a.category = ANY("+b.arg(hidden)+"))")

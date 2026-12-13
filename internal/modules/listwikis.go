@@ -2,10 +2,13 @@ package modules
 
 import (
 	"cmp"
+	"fmt"
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/listpages"
@@ -20,24 +23,89 @@ func init() {
 }
 
 type listWikis struct {
-	order    string
+	order    wikiOrder
+	period   time.Duration
 	limit    int
 	category string
 	sites    []string
 	conds    []listpages.FormCond
 }
 
+type wikiOrder struct {
+	field string
+	desc  bool
+}
+
+var wikiOrderFields = map[string]bool{
+	"hot": true, "random": true, "created": true, "title": false, "pages": true, "edits": true,
+	"posts": true, "files": true, "members": true, "new_pages": true, "recent_edits": true,
+	"recent_posts": true, "last_edit": true, "last_post": true,
+}
+
+func parseWikiOrder(raw string) (wikiOrder, bool) {
+	words := strings.Fields(strings.ToLower(raw))
+	if len(words) == 0 {
+		return wikiOrder{field: "hot", desc: true}, true
+	}
+	desc, ok := wikiOrderFields[words[0]]
+	if !ok || len(words) > 2 {
+		return wikiOrder{}, false
+	}
+	order := wikiOrder{field: words[0], desc: desc}
+	if len(words) == 2 {
+		switch words[1] {
+		case "asc":
+			order.desc = false
+		case "desc":
+			order.desc = true
+		default:
+			return wikiOrder{}, false
+		}
+	}
+	return order, true
+}
+
+var periodPattern = regexp.MustCompile(`^(\d+)(h|d|w|m|y)$`)
+
+var periodUnits = map[string]time.Duration{
+	"h": time.Hour, "d": 24 * time.Hour, "w": 7 * 24 * time.Hour,
+	"m": 30 * 24 * time.Hour, "y": 365 * 24 * time.Hour,
+}
+
+func parsePeriod(raw string, fallback time.Duration) (time.Duration, bool) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	switch raw {
+	case "":
+		return fallback, true
+	case "all":
+		return 0, true
+	}
+	m := periodPattern.FindStringSubmatch(raw)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil || n < 1 {
+		return 0, false
+	}
+	return time.Duration(n) * periodUnits[m[2]], true
+}
+
+const recentPeriod = 30 * 24 * time.Hour
+
+var wikiCounts = []string{"pages", "edits", "posts", "files", "members", "new_pages", "recent_edits", "recent_posts"}
+
 func parseListWikis(params map[string]string) (listWikis, bool) {
 	list := listWikis{
-		order:    strings.ToLower(strings.TrimSpace(params["order"])),
 		category: strings.TrimSpace(params["category"]),
 		sites:    strings.Fields(strings.ToLower(params["site"])),
 		conds:    listpages.FormConds(params),
 	}
-	if list.order == "" {
-		list.order = "hot"
+	var ok bool
+	if list.order, ok = parseWikiOrder(params["order"]); !ok {
+		return listWikis{}, false
 	}
-	if !slices.Contains([]string{"hot", "random", "created", "title", "pages", "edits", "members"}, list.order) {
+	if list.period, ok = parsePeriod(params["period"], recentPeriod); !ok {
 		return listWikis{}, false
 	}
 	if raw := strings.TrimSpace(params["limit"]); raw != "" {
@@ -55,14 +123,12 @@ func parseListWikis(params map[string]string) (listWikis, bool) {
 	return list, true
 }
 
-// A dot names the site the page is on, so one template serves every wiki that
-// shows its own figures.
-func pickWikis(wikis []db.Wiki, sites []string, current *db.Site) []db.Wiki {
-	if len(sites) == 0 {
-		return wikis
+func wantedSites(names []string, current *db.Site) map[string]bool {
+	if len(names) == 0 {
+		return nil
 	}
 	wanted := map[string]bool{}
-	for _, slug := range sites {
+	for _, slug := range names {
 		if slug == "." {
 			if current == nil {
 				continue
@@ -71,28 +137,71 @@ func pickWikis(wikis []db.Wiki, sites []string, current *db.Site) []db.Wiki {
 		}
 		wanted[slug] = true
 	}
+	return wanted
+}
+
+func pickWikis(wikis []db.Wiki, names []string, current *db.Site) []db.Wiki {
+	wanted := wantedSites(names, current)
+	if wanted == nil {
+		return wikis
+	}
 	return slices.DeleteFunc(wikis, func(w db.Wiki) bool { return !wanted[strings.ToLower(w.Slug)] })
 }
 
-func sortWikis(wikis []db.Wiki, order string) {
-	if order == "random" {
+func unixOf(at *time.Time) int64 {
+	if at == nil {
+		return 0
+	}
+	return at.Unix()
+}
+
+func wikiNumber(w db.Wiki, field string) int64 {
+	switch field {
+	case "created":
+		return w.ID
+	case "pages":
+		return int64(w.Pages)
+	case "edits":
+		return int64(w.Edits)
+	case "posts":
+		return int64(w.Posts)
+	case "files":
+		return int64(w.Files)
+	case "members":
+		return int64(w.Members)
+	case "new_pages":
+		return int64(w.NewPages)
+	case "recent_edits":
+		return int64(w.RecentEdits)
+	case "recent_posts":
+		return int64(w.RecentPosts)
+	case "last_edit":
+		return unixOf(w.LastEdit)
+	case "last_post":
+		return unixOf(w.LastPost)
+	}
+	return 0
+}
+
+func sortWikis(wikis []db.Wiki, order wikiOrder) {
+	if order.field == "random" {
 		rand.Shuffle(len(wikis), func(i, j int) { wikis[i], wikis[j] = wikis[j], wikis[i] })
 		return
 	}
 	slices.SortStableFunc(wikis, func(a, b db.Wiki) int {
-		switch order {
+		var c int
+		switch order.field {
 		case "hot":
-			return cmp.Or(cmp.Compare(b.RecentEdits, a.RecentEdits), cmp.Compare(b.Edits, a.Edits))
+			c = cmp.Or(cmp.Compare(a.RecentEdits, b.RecentEdits), cmp.Compare(a.Edits, b.Edits))
 		case "title":
-			return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
-		case "pages":
-			return cmp.Compare(b.Pages, a.Pages)
-		case "edits":
-			return cmp.Compare(b.Edits, a.Edits)
-		case "members":
-			return cmp.Compare(b.Members, a.Members)
+			c = strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+		default:
+			c = cmp.Compare(wikiNumber(a, order.field), wikiNumber(b, order.field))
 		}
-		return 0
+		if order.desc {
+			return -c
+		}
+		return c
 	})
 }
 
@@ -103,9 +212,20 @@ func wikiIcon(w db.Wiki) string {
 	return "https://" + w.MediaDomain + "/local--files/" + w.Icon
 }
 
+func wikiDate(at *time.Time, format string) string {
+	if at == nil {
+		return ""
+	}
+	if format != "" {
+		return fmt.Sprintf(`[[date %d format="%s"]]`, at.Unix(), strings.TrimSpace(format))
+	}
+	return fmt.Sprintf("[[date %d]]", at.Unix())
+}
+
 // Every name carries a prefix so that a page found through the category keeps
 // its own title and link.
 func wikiVar(w db.Wiki, name string) (string, bool) {
+	name, format, _ := strings.Cut(name, "|")
 	switch name {
 	case "wiki_title":
 		return w.Title, true
@@ -119,16 +239,13 @@ func wikiVar(w db.Wiki, name string) (string, bool) {
 		return "https://" + w.Domain + "/", true
 	case "wiki_icon":
 		return wikiIcon(w), true
-	case "wiki_pages":
-		return strconv.Itoa(w.Pages), true
-	case "wiki_edits":
-		return strconv.Itoa(w.Edits), true
-	case "wiki_files":
-		return strconv.Itoa(w.Files), true
-	case "wiki_posts":
-		return strconv.Itoa(w.Posts), true
-	case "wiki_members":
-		return strconv.Itoa(w.Members), true
+	case "wiki_last_edit":
+		return wikiDate(w.LastEdit, format), true
+	case "wiki_last_post":
+		return wikiDate(w.LastPost, format), true
+	}
+	if field, ok := strings.CutPrefix(name, "wiki_"); ok && slices.Contains(wikiCounts, field) {
+		return strconv.FormatInt(wikiNumber(w, field), 10), true
 	}
 	return "", false
 }
@@ -142,7 +259,7 @@ func renderListWikis(env module.Env, params map[string]string, body string) (str
 	if !ok {
 		return "", &module.Error{Message: env.Text("module-listwikis-bad")}
 	}
-	wikis, err := env.Data.Wikis()
+	wikis, err := env.Data.Wikis(list.period)
 	if err != nil {
 		return "", err
 	}
@@ -178,7 +295,11 @@ func renderListWikis(env module.Env, params map[string]string, body string) (str
 			vars = page.NewVars(found, env.User, env.Vars, env.Loc)
 		}
 		shown++
+		rank := strconv.Itoa(shown)
 		source.WriteString(page.ApplyTemplate(template, func(name string) (string, bool) {
+			if name == "wiki_rank" {
+				return rank, true
+			}
 			if value, ok := wikiVar(w, name); ok {
 				return value, true
 			}
@@ -191,8 +312,6 @@ func renderListWikis(env module.Env, params map[string]string, body string) (str
 	return renderListSource(env, pc, source.String())
 }
 
-// A wiki is described by the page named after its slug, so the hub decides
-// which wikis it lists and what it says about them.
 func hubPages(env module.Env, category string) (map[string]*db.Article, error) {
 	hidden, err := env.Data.HiddenCategories(env.User)
 	if err != nil {
@@ -213,16 +332,26 @@ func hubPages(env module.Env, category string) (map[string]*db.Article, error) {
 	return out, nil
 }
 
-func renderTotalWiki(env module.Env, _ map[string]string, body string) (string, error) {
+func renderTotalWiki(env module.Env, params map[string]string, body string) (string, error) {
 	pc, err := listContext(env, "totalwiki")
 	if err != nil {
 		return "", err
 	}
-	wikis, err := env.Data.Wikis()
+	period, ok := parsePeriod(params["period"], recentPeriod)
+	if !ok {
+		return "", &module.Error{Message: env.Text("module-activity-bad", "name", "TotalWiki")}
+	}
+	names := strings.Fields(strings.ToLower(params["site"]))
+	wikis, err := env.Data.Wikis(period)
 	if err != nil {
 		return "", err
 	}
-	users, err := env.Data.UserCount()
+	wikis = pickWikis(wikis, names, env.Site)
+	users, err := env.Data.UserCount(0)
+	if err != nil {
+		return "", err
+	}
+	newUsers, err := env.Data.UserCount(period)
 	if err != nil {
 		return "", err
 	}
@@ -230,20 +359,32 @@ func renderTotalWiki(env module.Env, _ map[string]string, body string) (string, 
 	if err != nil {
 		return "", err
 	}
-	members, err := env.Data.WikiMemberCount()
-	if err != nil {
-		return "", err
+	var ids []int64
+	if len(names) > 0 {
+		ids = []int64{}
+		for _, w := range wikis {
+			ids = append(ids, w.ID)
+		}
 	}
-	var pages, edits, files, posts int
+	members := 0
+	if ids == nil || len(ids) > 0 {
+		if members, err = env.Data.WikiMemberCount(ids); err != nil {
+			return "", err
+		}
+	}
+	totals := map[string]int{"users": users, "new_users": newUsers, "accounts": accounts, "wikis": len(wikis)}
+	for _, field := range wikiCounts {
+		totals[field] = 0
+	}
+	totals["members"] = members
 	for _, w := range wikis {
-		pages += w.Pages
-		edits += w.Edits
-		files += w.Files
-		posts += w.Posts
-	}
-	totals := map[string]int{
-		"users": users, "accounts": accounts, "members": members, "wikis": len(wikis), "pages": pages,
-		"edits": edits, "files": files, "posts": posts,
+		totals["pages"] += w.Pages
+		totals["edits"] += w.Edits
+		totals["files"] += w.Files
+		totals["posts"] += w.Posts
+		totals["new_pages"] += w.NewPages
+		totals["recent_edits"] += w.RecentEdits
+		totals["recent_posts"] += w.RecentPosts
 	}
 	source := page.ApplyTemplate(strings.Trim(body, "\n"), func(name string) (string, bool) {
 		n, ok := totals[name]

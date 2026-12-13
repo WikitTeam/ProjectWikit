@@ -549,11 +549,3 @@ func (m moduleData) memberSite(all bool) *int64 {
 	id := m.repo.siteID()
 	return &id
 }
-
-func (m moduleData) Wikis() ([]db.Wiki, error) { return m.repo.db.Wikis(m.repo.ctx) }
-
-func (m moduleData) UserCount() (int, error) { return m.repo.db.UserCount(m.repo.ctx) }
-
-func (m moduleData) AccountCount() (int, error) { return m.repo.db.AccountCount(m.repo.ctx) }
-
-func (m moduleData) WikiMemberCount() (int, error) { return m.repo.db.WikiMemberCount(m.repo.ctx) }

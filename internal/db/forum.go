@@ -646,6 +646,43 @@ func (d *DB) UserPostCount(ctx context.Context, authorID int64, categoryIDs, com
 	return n, nil
 }
 
+type SitePost struct {
+	UserPost
+	AuthorID *int64
+}
+
+var qSitePosts = register("SitePosts", `
+SELECT p.id, t.site_id, p.name, p.created_at,
+       t.id, t.name, t.category_id,
+       a.title, a.name, a.category, p.author_id
+FROM web_forumpost p
+JOIN web_forumthread t ON t.id = p.thread_id
+LEFT JOIN web_article a ON a.id = t.article_id
+WHERE (t.category_id = ANY($1) OR (t.article_id IS NOT NULL AND t.site_id = ANY($2)))
+  AND ($3::timestamptz IS NULL OR p.created_at >= $3)
+ORDER BY p.created_at DESC
+LIMIT $4`)
+
+func (d *DB) SitePosts(ctx context.Context, categoryIDs, commentSites []int64, since *time.Time, limit int) ([]SitePost, error) {
+	rows, err := d.pool.Query(ctx, qSitePosts, categoryIDs, commentSites, since, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query site posts: %w", err)
+	}
+	defer rows.Close()
+
+	var out []SitePost
+	for rows.Next() {
+		var p SitePost
+		if err := rows.Scan(&p.ID, &p.SiteID, &p.Name, &p.CreatedAt,
+			&p.ThreadID, &p.ThreadName, &p.ThreadCategoryID,
+			&p.ArticleTitle, &p.ArticleName, &p.ArticleCategory, &p.AuthorID); err != nil {
+			return nil, fmt.Errorf("scan site post: %w", err)
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func (d *DB) UserPosts(ctx context.Context, authorID int64, categoryIDs, commentSites []int64,
 	from, before *time.Time, offset, limit int) ([]UserPost, error) {
 
