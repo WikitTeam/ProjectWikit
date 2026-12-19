@@ -16,6 +16,7 @@ interface Props {
 const maxLength = 1000
 const groupGap = 5 * 60 * 1000
 const narrowWidth = 400
+const tinyWidth = 160
 
 const Root = styled.div`
   display: flex;
@@ -158,10 +159,6 @@ const Root = styled.div`
 
   &.narrow {
     font-size: 0.9em;
-
-    .printuser img {
-      display: none;
-    }
     .w-chat-message {
       padding: 0.15em 0.4em;
     }
@@ -178,6 +175,10 @@ const Root = styled.div`
     .w-chat-message:focus-within .w-chat-actions {
       display: block;
     }
+  }
+
+  &.tiny .printuser img {
+    display: none;
   }
 `
 
@@ -240,8 +241,9 @@ const Chatroom: React.FC<Props> = ({ roomId, page }) => {
   const [loadError, setLoadError] = useState('')
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const composerRef = useRef<HTMLTextAreaElement>(null)
   const [sendError, setSendError] = useState('')
-  const [narrow, setNarrow] = useState(false)
+  const [width, setWidth] = useState<number>()
   const [newBelow, setNewBelow] = useState(false)
   const [mentionHidden, setMentionHidden] = useState(false)
   const [seen, setSeen] = useState(() => readSeen(roomId))
@@ -309,7 +311,7 @@ const Chatroom: React.FC<Props> = ({ roomId, page }) => {
   useEffect(() => {
     const root = rootRef.current
     if (!root || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(entries => setNarrow(entries[0].contentRect.width < narrowWidth))
+    const observer = new ResizeObserver(entries => setWidth(entries[0].contentRect.width))
     observer.observe(root)
     return () => observer.disconnect()
   }, [])
@@ -400,6 +402,7 @@ const Chatroom: React.FC<Props> = ({ roomId, page }) => {
       setSendError(e?.error || t('chat.send-failed'))
     } finally {
       setSending(false)
+      composerRef.current?.focus()
     }
   }
 
@@ -438,7 +441,7 @@ const Chatroom: React.FC<Props> = ({ roomId, page }) => {
   const messages = state?.messages ?? []
 
   return (
-    <Root ref={rootRef} className={narrow ? 'narrow' : ''}>
+    <Root ref={rootRef} className={width === undefined ? '' : `${width < narrowWidth ? 'narrow' : ''} ${width < tinyWidth ? 'tiny' : ''}`.trim()}>
       {state && <div className="w-chat-title">{state.room.title}</div>}
       {mentionHidden && (
         <button type="button" className="w-chat-jump up" onClick={jumpToMention}>
@@ -512,10 +515,11 @@ const Chatroom: React.FC<Props> = ({ roomId, page }) => {
             {sendError && <div className="w-chat-error">{sendError}</div>}
             <div className="w-chat-composer">
               <textarea
+                ref={composerRef}
                 value={text}
                 maxLength={maxLength}
                 placeholder={t('chat.placeholder')}
-                disabled={sending}
+                readOnly={sending}
                 onChange={e => setText(e.target.value)}
                 onKeyDown={onKeyDown}
               />
