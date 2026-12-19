@@ -311,7 +311,13 @@ func (h *Handler) data(r *http.Request, loc *i18n.Localizer, current *db.Site,
 		if err != nil {
 			return shell.Profile{}, err
 		}
-		data.Roles, err = h.roles(ctx, current, profile)
+		data.Roles, err = h.roles(ctx, current, profile, data.IsSelf)
+		data.RolesShown = db.MaxShownRoleSites
+		for _, one := range data.Roles {
+			if one.Folded {
+				data.RolesFolded++
+			}
+		}
 		if err == nil && profile.Bio != "" {
 			data.BioHTML, err = h.bio(r, loc, current, profile, viewer)
 		}
@@ -547,7 +553,7 @@ func (h *Handler) posts(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	return feed, nil
 }
 
-func (h *Handler) roles(ctx context.Context, current *db.Site, profile *db.Profile) ([]shell.ProfileRoles, error) {
+func (h *Handler) roles(ctx context.Context, current *db.Site, profile *db.Profile, self bool) ([]shell.ProfileRoles, error) {
 	bySite, err := h.deps.DB.RolesOfUserOnEverySite(ctx, profile.ID)
 	if err != nil || len(bySite) == 0 {
 		return nil, err
@@ -555,6 +561,12 @@ func (h *Handler) roles(ctx context.Context, current *db.Site, profile *db.Profi
 	sites, err := h.siteSet(ctx, current)
 	if err != nil {
 		return nil, err
+	}
+	var alone []int64
+	if self {
+		if alone, err = h.deps.DB.SitesOnlyUserRuns(ctx, profile.ID); err != nil {
+			return nil, err
+		}
 	}
 	out := make([]shell.ProfileRoles, 0, len(bySite))
 	for _, one := range bySite {
@@ -566,14 +578,59 @@ func (h *Handler) roles(ctx context.Context, current *db.Site, profile *db.Profi
 		for _, role := range one.Roles {
 			names = append(names, firstNonEmpty(role.Name, role.Slug))
 		}
-		entry := shell.ProfileRoles{Site: on.Title, URL: sites.href(on, "/"), Names: strings.Join(names, ", ")}
+		entry := shell.ProfileRoles{SiteID: on.ID, Site: on.Title, Slug: on.Slug, URL: sites.href(on, "/"),
+			Names: strings.Join(names, ", "), LastStaff: slices.Contains(alone, on.ID)}
 		if on.ID == current.ID {
 			out = append([]shell.ProfileRoles{entry}, out...)
 			continue
 		}
 		out = append(out, entry)
 	}
+	foldRoles(out, h.shownRoleSites(ctx, profile.ID))
 	return out, nil
+}
+
+func foldRoles(all []shell.ProfileRoles, picked []int64) {
+	if len(all) <= db.MaxShownRoleSites {
+		return
+	}
+	shown := 0
+	for i := range all {
+		if slices.Contains(picked, all[i].SiteID) {
+			all[i].Shown = true
+			shown++
+		}
+	}
+	for i := range all {
+		if !all[i].Shown && shown < db.MaxShownRoleSites {
+			all[i].Shown = true
+			shown++
+		}
+		all[i].Folded = !all[i].Shown
+	}
+	slices.SortStableFunc(all, func(a, b shell.ProfileRoles) int {
+		switch {
+		case a.Shown == b.Shown:
+			return 0
+		case a.Shown:
+			return -1
+		}
+		return 1
+	})
+}
+
+func (h *Handler) shownRoleSites(ctx context.Context, userID int64) []int64 {
+	raw, err := h.deps.DB.UserPreference(ctx, userID, profileSection, db.ShownRoleSitesName)
+	if err != nil {
+		return nil
+	}
+	var out []int64
+	for _, one := range strings.Split(raw, ",") {
+		if id, err := strconv.ParseInt(one, 10, 64); err == nil && len(out) < db.MaxShownRoleSites {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func pageOf(r *http.Request, key string, total int) (page, pages int) {

@@ -39,8 +39,8 @@ function attachScoreTrend() {
 }
 
 function attachPinPicker() {
-  const picker = document.querySelector<HTMLDialogElement>('dialog.pin-picker')
-  const opener = document.querySelector<HTMLButtonElement>('.pin-picker-open')
+  const picker = document.querySelector<HTMLDialogElement>('dialog.pin-picker:not([id])')
+  const opener = document.querySelector<HTMLButtonElement>('.pin-picker-open:not([data-dialog])')
   const form = picker?.querySelector<HTMLFormElement>('.pin-picker-panel')
   if (!picker || !opener || !form) return
   const limit = Number(form.dataset.limit) || 0

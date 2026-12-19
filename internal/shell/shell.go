@@ -339,11 +339,13 @@ type Profile struct {
 	PinLimit         int
 	CSRF             string
 
-	Tab   string
-	Tabs  []ProfileTab
-	Roles []ProfileRoles
-	Edits ProfileFeed
-	Posts ProfileFeed
+	Tab         string
+	Tabs        []ProfileTab
+	Roles       []ProfileRoles
+	RolesFolded int
+	RolesShown  int
+	Edits       ProfileFeed
+	Posts       ProfileFeed
 
 	PagesFrom, PagesTo string
 	PagesPagination    string
@@ -404,9 +406,14 @@ type ProfileTab struct {
 }
 
 type ProfileRoles struct {
-	Site  string
-	URL   string
-	Names string
+	SiteID    int64
+	Site      string
+	Slug      string
+	URL       string
+	Names     string
+	Folded    bool
+	Shown     bool
+	LastStaff bool
 }
 
 type ProfileFeed struct {

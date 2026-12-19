@@ -30,6 +30,11 @@ type AuthoredPage struct {
 
 const MaxPins = 6
 
+const (
+	MaxShownRoleSites  = 5
+	ShownRoleSitesName = "role_sites"
+)
+
 var ProfileFieldKeys = []string{"region", "gender", "birthday", "website"}
 
 var (

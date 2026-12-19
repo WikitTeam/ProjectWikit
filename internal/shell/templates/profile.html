@@ -202,15 +202,71 @@
 
       {{if .Roles}}
       <section class="profile-section">
-        <span class="label">{{.T "profile.site-roles"}}</span>
+        <div class="pins-head">
+          <span class="label">{{.T "profile.site-roles"}}</span>
+          {{if and .IsSelf .RolesFolded}}
+          <button type="button" class="btn-ghost pin-picker-open" data-dialog="roles-picker">{{.T "profile.roles-customize"}}</button>
+          <dialog class="pin-picker" id="roles-picker" aria-labelledby="roles-picker-title">
+            <form class="pin-picker-panel" method="post" action="/-/profile/role-sites" data-limit="{{.RolesShown}}">
+              <div class="pin-picker-head">
+                <h2 id="roles-picker-title">{{.T "profile.roles-customize"}}</h2>
+                <button type="button" class="pin-picker-close" aria-label="{{.T "profile.pin-close"}}">&times;</button>
+              </div>
+              <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+              <input type="hidden" name="back" value="{{esc .ProfileURL}}">
+              <p class="pin-picker-hint">{{.T "profile.roles-picker-hint" "count" .RolesShown}}</p>
+              <ul class="pin-picker-list">
+                {{range .Roles}}
+                <li><label><input type="checkbox" name="site_id" value="{{.SiteID}}"{{if .Shown}} checked{{end}}><span class="pin-picker-title">{{esc .Site}}</span><span class="pin-picker-site">{{esc .Slug}}</span></label></li>
+                {{end}}
+              </ul>
+              <div class="pin-picker-actions">
+                <button type="button" class="btn-ghost pin-picker-cancel">{{.T "profile.pin-cancel"}}</button>
+                <button class="btn-primary" type="submit">{{.T "profile.roles-save"}}</button>
+              </div>
+            </form>
+          </dialog>
+          {{end}}
+        </div>
         <ul class="feed roles">
           {{range .Roles}}
-          <li>
+          <li{{if .Folded}} class="role-folded" hidden{{end}}>
             <span class="what-line"><a class="what" href="{{esc .URL}}">{{esc .Site}}</a></span>
             <span class="when">{{esc .Names}}</span>
+            {{if $.IsSelf}}
+            <button type="button" class="btn-ghost role-leave" data-dialog="role-leave-{{.SiteID}}">{{$.T "profile.leave"}}</button>
+            <dialog class="pin-picker role-leave-dialog" id="role-leave-{{.SiteID}}" aria-labelledby="role-leave-title-{{.SiteID}}">
+              <form class="pin-picker-panel" method="post" action="/-/profile/leave">
+                <div class="pin-picker-head">
+                  <h2 id="role-leave-title-{{.SiteID}}">{{$.T "profile.leave-title" "site" (esc .Site)}}</h2>
+                  <button type="button" class="pin-picker-close" aria-label="{{$.T "profile.pin-close"}}">&times;</button>
+                </div>
+                {{if .LastStaff}}
+                <p class="pin-picker-hint">{{$.T "profile.leave-last-staff"}}</p>
+                <div class="pin-picker-actions">
+                  <button type="button" class="btn-ghost pin-picker-cancel">{{$.T "profile.pin-close"}}</button>
+                </div>
+                {{else}}
+                <input type="hidden" name="csrfmiddlewaretoken" value="{{esc $.CSRF}}">
+                <input type="hidden" name="back" value="{{esc $.ProfileURL}}">
+                <input type="hidden" name="site_id" value="{{.SiteID}}">
+                <p class="role-leave-text">{{$.T "profile.leave-body" "roles" (esc .Names)}}</p>
+                <label class="role-leave-prompt" for="role-leave-slug-{{.SiteID}}">{{$.T "profile.leave-prompt"}}<code>{{esc .Slug}}</code></label>
+                <input id="role-leave-slug-{{.SiteID}}" class="pin-picker-filter role-leave-slug" name="slug" data-slug="{{esc .Slug}}" autocomplete="off" spellcheck="false" required>
+                <div class="pin-picker-actions">
+                  <button type="button" class="btn-ghost pin-picker-cancel">{{$.T "profile.pin-cancel"}}</button>
+                  <button class="btn-primary role-leave-submit" type="submit" disabled>{{$.T "profile.leave-submit"}}</button>
+                </div>
+                {{end}}
+              </form>
+            </dialog>
+            {{end}}
           </li>
           {{end}}
         </ul>
+        {{if .RolesFolded}}
+        <button type="button" class="btn-ghost roles-more" data-less="{{.T "profile.roles-less"}}">{{.T "profile.roles-more" "count" .RolesFolded}}</button>
+        {{end}}
       </section>
       {{end}}
       {{with .Stats}}
@@ -276,6 +332,40 @@
   </div>
 </div>
 <script>
+document.querySelectorAll('[data-dialog]').forEach(function (opener) {
+  var dialog = document.getElementById(opener.dataset.dialog);
+  if (!dialog) { return; }
+  opener.addEventListener('click', function () { dialog.showModal(); });
+  dialog.querySelectorAll('.pin-picker-close, .pin-picker-cancel').forEach(function (b) {
+    b.addEventListener('click', function () { dialog.close(); });
+  });
+  dialog.addEventListener('click', function (e) { if (e.target === dialog) { dialog.close(); } });
+  var form = dialog.querySelector('form[data-limit]');
+  if (form) {
+    var boxes = form.querySelectorAll('input[type=checkbox]');
+    var sync = function () {
+      var n = form.querySelectorAll('input[type=checkbox]:checked').length;
+      boxes.forEach(function (b) { b.disabled = !b.checked && n >= +form.dataset.limit; });
+    };
+    boxes.forEach(function (b) { b.addEventListener('change', sync); });
+    sync();
+  }
+  var slug = dialog.querySelector('.role-leave-slug');
+  if (slug) {
+    var submit = dialog.querySelector('.role-leave-submit');
+    slug.addEventListener('input', function () { submit.disabled = slug.value.trim() !== slug.dataset.slug; });
+    dialog.addEventListener('close', function () { slug.value = ''; submit.disabled = true; });
+  }
+});
+document.querySelectorAll('.roles-more').forEach(function (more) {
+  var label = more.textContent;
+  more.addEventListener('click', function () {
+    var folded = more.parentNode.querySelectorAll('.role-folded');
+    var open = folded.length && folded[0].hidden;
+    folded.forEach(function (li) { li.hidden = !open; });
+    more.textContent = open ? more.dataset.less : label;
+  });
+});
 document.querySelectorAll('.socials [data-copy]').forEach(function (a) {
   a.addEventListener('click', function (e) {
     e.preventDefault();
