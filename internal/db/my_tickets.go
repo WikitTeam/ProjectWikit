@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -109,17 +110,53 @@ type OwnTicketRef struct {
 
 var qHideOwnTickets = register("HideOwnTickets", `
 UPDATE web_userticket SET hidden_by_author_at = $3
-WHERE author_id = $1 AND id = ANY($2) AND hidden_by_author_at IS NULL`)
+WHERE author_id = $1 AND id = ANY($2) AND hidden_by_author_at IS NULL AND status <> 'pending'`)
 
 var qHideOwnReports = register("HideOwnReports", `
 UPDATE web_userreport SET hidden_by_reporter_at = $3
-WHERE reporter_id = $1 AND id = ANY($2) AND hidden_by_reporter_at IS NULL`)
+WHERE reporter_id = $1 AND id = ANY($2) AND hidden_by_reporter_at IS NULL AND status <> 'pending'`)
 
 var qHideAllOwnTickets = register("HideAllOwnTickets", `
-UPDATE web_userticket SET hidden_by_author_at = $2 WHERE author_id = $1 AND hidden_by_author_at IS NULL`)
+UPDATE web_userticket SET hidden_by_author_at = $2
+WHERE author_id = $1 AND hidden_by_author_at IS NULL AND status <> 'pending'`)
 
 var qHideAllOwnReports = register("HideAllOwnReports", `
-UPDATE web_userreport SET hidden_by_reporter_at = $2 WHERE reporter_id = $1 AND hidden_by_reporter_at IS NULL`)
+UPDATE web_userreport SET hidden_by_reporter_at = $2
+WHERE reporter_id = $1 AND hidden_by_reporter_at IS NULL AND status <> 'pending'`)
+
+const OwnWithdrawn = "withdrawn"
+
+var (
+	qWithdrawOwnTicket = register("WithdrawOwnTicket", `
+UPDATE web_userticket SET status = 'withdrawn' WHERE author_id = $1 AND kind = $2 AND id = $3 AND status = 'pending'`)
+	qWithdrawOwnReport = register("WithdrawOwnReport", `
+UPDATE web_userreport SET status = 'withdrawn' WHERE reporter_id = $1 AND id = $2 AND status = 'pending'`)
+	qPendingOwnTickets = register("PendingOwnTickets", `
+SELECT (SELECT count(*) FROM web_userticket WHERE author_id = $1 AND status = 'pending')
+	+ (SELECT count(*) FROM web_userreport WHERE reporter_id = $1 AND status = 'pending')`)
+)
+
+func (d *DB) WithdrawOwnTicket(ctx context.Context, userID int64, kind string, id int64) (bool, error) {
+	var err error
+	var tag pgconn.CommandTag
+	if kind == ReportKind {
+		tag, err = d.pool.Exec(ctx, qWithdrawOwnReport, userID, id)
+	} else {
+		tag, err = d.pool.Exec(ctx, qWithdrawOwnTicket, userID, kind, id)
+	}
+	if err != nil {
+		return false, fmt.Errorf("withdraw %s %d: %w", kind, id, err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (d *DB) PendingOwnTickets(ctx context.Context, userID int64) (int, error) {
+	var n int
+	if err := d.pool.QueryRow(ctx, qPendingOwnTickets, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count pending tickets of %d: %w", userID, err)
+	}
+	return n, nil
+}
 
 func (d *DB) HideOwnTickets(ctx context.Context, userID int64, refs []OwnTicketRef, at time.Time) (int64, error) {
 	var tickets, reports []int64

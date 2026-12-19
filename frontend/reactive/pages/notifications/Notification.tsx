@@ -280,6 +280,16 @@ const Notification: React.FC<Props> = ({ notification, full }) => {
           {notification.reason && <Styled.PostContent>{t('notifications.item.sanction-reason', { reason: notification.reason })}</Styled.PostContent>}
         </>
       )
+    } else if (notification.type === 'username_lock') {
+      return (
+        <>
+          <Styled.TypeName>{t('notifications.item.type-username-lock', { username: notification.username })}</Styled.TypeName>
+          {notification.reason && <Styled.PostContent>{notification.reason}</Styled.PostContent>}
+          <Styled.PostName>
+            <a href="/-/admin/username-locks/">{t('notifications.item.username-lock-review')}</a>
+          </Styled.PostName>
+        </>
+      )
     } else if (notification.type === 'sanction_lifted') {
       return <Styled.TypeName>{t(`notifications.item.sanction-lifted-${notification.kind}`)}</Styled.TypeName>
     } else if (notification.type === 'chat_mention') {

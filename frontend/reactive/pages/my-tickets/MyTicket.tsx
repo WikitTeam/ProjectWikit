@@ -2,13 +2,15 @@ import * as React from 'react'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTheme } from 'styled-components'
-import { getOwnTicket, TicketDetail } from '~api/own-lists'
+import { getOwnTicket, TicketDetail, withdrawOwnTicket } from '~api/own-lists'
 import { ProfilePage } from '~reactive/containers/page'
+import * as Bar from '~reactive/pages/notifications/Notifications.styles'
 import * as Styled from '~reactive/pages/own-lists/OwnList.styles'
 import { Paths } from '~reactive/paths'
 import formatDate from '~util/date-format'
 import { t } from '~util/i18n'
 import Loader from '~util/loader'
+import { showConfirmModal } from '~util/wikidot-modal'
 import * as Detail from './MyTicket.styles'
 
 const when = (iso: string | null) => (iso ? formatDate(new Date(iso), '%Y-%m-%d %H:%M') : '')
@@ -38,6 +40,20 @@ const MyTicket: React.FC = () => {
       live = false
     }
   }, [kind, id])
+
+  const [closing, setClosing] = useState(false)
+  const [closeFailed, setCloseFailed] = useState(false)
+
+  const onWithdraw = () => {
+    showConfirmModal(t('own-tickets.withdraw-ask'), t('own-tickets.withdraw-confirm'), () => {
+      setClosing(true)
+      setCloseFailed(false)
+      withdrawOwnTicket(kind, id)
+        .then(resp => setTicket(current => (current ? { ...current, status: resp.status } : current)))
+        .catch(() => setCloseFailed(true))
+        .finally(() => setClosing(false))
+    })
+  }
 
   const isReport = ticket?.kind === 'report'
 
@@ -93,6 +109,14 @@ const MyTicket: React.FC = () => {
               </>
             )}
           </Detail.Facts>
+          {ticket.status === 'pending' && (
+            <Bar.Toolbar>
+              <Bar.ToolbarAction danger disabled={closing} onClick={onWithdraw}>
+                {t('own-tickets.withdraw')}
+              </Bar.ToolbarAction>
+              {closeFailed && <span>{t('own-tickets.withdraw-failed')}</span>}
+            </Bar.Toolbar>
+          )}
           <Detail.Section>
             <Detail.Heading>{isReport ? t('own-tickets.field-reason') : t('own-tickets.field-body')}</Detail.Heading>
             <Detail.Text>{ticket.body}</Detail.Text>

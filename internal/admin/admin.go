@@ -150,6 +150,7 @@ var groups = []struct {
 	{"records", "admin.group-records", "fa-clipboard-list", []railEntry{
 		{adminLogSlug, "fa-clock"},
 		{suspiciousSlug, "fa-eye"},
+		{usernameLockSlug, "fa-user-lock"},
 	}},
 }
 

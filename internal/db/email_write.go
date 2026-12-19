@@ -43,7 +43,10 @@ func (d *DB) AccountEmail(ctx context.Context, id int64) (AccountEmail, error) {
 var qVerifiedEmailTaken = register("VerifiedEmailTaken", `
 SELECT EXISTS (
 	SELECT 1 FROM web_user
-	WHERE lower(email) = lower($1) AND email_verified_at IS NOT NULL AND id <> $2)`)
+	WHERE lower(email) = lower($1) AND email_verified_at IS NOT NULL AND id <> $2)
+OR EXISTS (
+	SELECT 1 FROM pwikit_account_deletion
+	WHERE lower(email) = lower($1) AND purged_at IS NULL AND user_id <> $2)`)
 
 func (d *DB) VerifiedEmailTaken(ctx context.Context, email string, except int64) (bool, error) {
 	var taken bool

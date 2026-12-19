@@ -382,6 +382,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
+	go account.DeletionPurger(conn, log, time.Hour)(ctx)
 	defer stack.close()
 	// Only the page handler answers a name a person typed, so only it explains
 	// an unresolved one. The rest are reached from inside a page.
@@ -411,6 +412,7 @@ func serve(ctx context.Context, args []string) (err error) {
 	reset := served(stack.reset)
 	tickets := served(stack.tickets)
 	emailLinks := served(stack.emailLinks)
+	restore := served(stack.restore)
 	settings := served(stack.settings)
 	adminPages := served(stack.adminPages)
 	favesAPI := served(stack.favesAPI)
@@ -451,6 +453,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		account.MembershipPath:       tickets,
 		account.MembershipQuizPath:   tickets,
 		account.EmailPrefix:          emailLinks,
+		account.RestorePrefix:        restore,
 		account.SettingsPrefix:       settings,
 		admin.Bare:                   adminPages,
 		admin.Prefix:                 adminPages,

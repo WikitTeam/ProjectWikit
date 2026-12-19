@@ -1,9 +1,11 @@
 import * as React from 'react'
 import { UserData } from '../api/user'
+import { t } from '~util/i18n'
 
 export const ANON_AVATAR = '/-/static/images/anon_avatar.png'
 export const DEFAULT_AVATAR = '/-/static/images/default_avatar.png'
 export const WIKIDOT_AVATAR = '/-/static/images/wikidot_avatar.png'
+export const DELETED_AVATAR = '/-/static/images/deleted_avatar.svg'
 
 interface Props {
   data: UserData
@@ -28,6 +30,21 @@ const UserView: React.FC<Props> = ({ data, avatarHover, hideAvatar }) => {
           </span>
         )}
         <span>Anonymous User</span>
+      </span>
+    )
+  }
+
+  if (data.type === 'deleted') {
+    const href = `/-/users/${encodeURIComponent(data.urlName || data.username)}`
+    return (
+      <span className={`printuser w-user deleted ${avatarHover !== false ? 'avatarhover' : ''}`}>
+        {data.showAvatar && !hideAvatar && (
+          <a href={href}>
+            <img className="small" src={DELETED_AVATAR} alt={t('user.deleted')} />
+          </a>
+        )}
+        &nbsp;
+        <a href={href}>{t('user.deleted')}</a>
       </span>
     )
   }

@@ -243,10 +243,9 @@ func splitFullName(value string) (first, last string) {
 
 var settingsTabList = []struct{ tab, label string }{
 	{shell.SettingsTabBasic, "profile.tab-basic"},
-	{shell.SettingsTabEmail, "profile.tab-email"},
-	{shell.SettingsTabPassword, "profile.tab-password"},
 	{shell.SettingsTabNotify, "profile.tab-notify"},
 	{shell.SettingsTabDevices, "profile.tab-devices"},
+	{shell.SettingsTabAccount, "profile.tab-account"},
 }
 
 // The email, password and name forms post elsewhere and come back with only an
@@ -255,6 +254,9 @@ func settingsTab(r *http.Request) string {
 	wanted := r.URL.Query().Get("tab")
 	if wanted == "" {
 		wanted, _, _ = strings.Cut(account.Outcome(r.URL.Query().Get("said")), "-")
+	}
+	if wanted == shell.SettingsTabEmail || wanted == shell.SettingsTabPassword {
+		return shell.SettingsTabAccount
 	}
 	for _, t := range settingsTabList {
 		if t.tab == wanted {
@@ -401,6 +403,11 @@ func (h *EditHandler) page(r *http.Request, loc *i18n.Localizer, current *db.Sit
 			return "", err
 		}
 	}
+	if data.Tab == shell.SettingsTabAccount {
+		if data.Deletion, err = h.deletion(r, loc, viewer, state); err != nil {
+			return "", err
+		}
+	}
 
 	render := shell.New(loc, h.deps.Assets)
 	content, err := render.ProfileEdit(data)
@@ -453,4 +460,80 @@ func deviceName(loc *i18n.Localizer, ua string) string {
 		return a.System
 	}
 	return loc.T("profile.device-unknown")
+}
+
+func (h *EditHandler) deletion(r *http.Request, loc *i18n.Localizer, viewer *db.User, state db.AccountEmail) (*shell.Deletion, error) {
+	ctx := r.Context()
+	overview, err := h.deps.DB.DeletionOverview(ctx, viewer.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &shell.Deletion{
+		ActiveDays: overview.ActiveDays, Sites: overview.Sites, Edits: overview.Edits,
+		Posts: overview.Posts, Votes: overview.Votes, Pages: overview.Pages,
+		Superuser: viewer.IsSuperuser, Days: int(account.DeletionWindow / (24 * time.Hour)),
+	}
+	if !overview.FirstActivity.IsZero() {
+		out.First = &overview.FirstActivity
+	}
+
+	sites, err := h.deps.DB.Sites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	titles := make(map[int64]string, len(sites))
+	for _, s := range sites {
+		titles[s.ID] = s.Title
+	}
+	held, err := h.deps.DB.RolesOfUserOnEverySite(ctx, viewer.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, one := range held {
+		names := make([]string, 0, len(one.Roles))
+		for _, role := range one.Roles {
+			if role.Slug == "everyone" || role.Slug == "registered" {
+				continue
+			}
+			names = append(names, firstNonEmpty(role.Name, role.Slug))
+		}
+		if len(names) == 0 {
+			continue
+		}
+		out.Roles = append(out.Roles, shell.DeletionRoles{Site: titles[one.SiteID], Roles: strings.Join(names, loc.T("account.separator"))})
+	}
+
+	waiting, err := h.deps.DB.PendingOwnTickets(ctx, viewer.ID)
+	if err != nil {
+		return nil, err
+	}
+	out.Waiting = waiting
+	if waiting > 0 {
+		out.Blockers = append(out.Blockers, loc.T("account.block-tickets", "n", waiting))
+	}
+	if state.Pending != "" || (state.HeldUntil != nil && state.HeldUntil.After(time.Now())) {
+		out.Blockers = append(out.Blockers, loc.T("account.block-email"))
+	}
+	if viewer.IsSuperuser {
+		count, err := h.deps.DB.SuperuserCount(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if count <= 1 {
+			out.Blockers = append(out.Blockers, loc.T("account.block-superuser"))
+		}
+	}
+	alone, err := h.deps.DB.SitesOnlyUserRuns(ctx, viewer.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(alone) > 0 {
+		names := make([]string, 0, len(alone))
+		for _, id := range alone {
+			names = append(names, titles[id])
+		}
+		out.Blockers = append(out.Blockers, loc.T("account.block-staff", "sites", strings.Join(names, loc.T("account.separator"))))
+	}
+	out.Confirm = len(out.Blockers) == 0 && r.URL.Query().Get("step") == "confirm"
+	return out, nil
 }

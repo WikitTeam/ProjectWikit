@@ -66,6 +66,10 @@ func (u *User) MessagesAt(now time.Time) bool {
 	return now.After(*u.DirectMessagesUntil)
 }
 
+func (u *User) Deleted() bool {
+	return u.Type == UserTypeDeleted || (u.Type == UserTypeWikidot && u.WikidotUsername == "")
+}
+
 func (u *User) DisplayLabel() string {
 	if u.Type == UserTypeWikidot {
 		return "wd:" + firstNonEmpty(u.DisplayName, u.WikidotUsername, u.Username)

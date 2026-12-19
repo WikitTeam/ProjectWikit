@@ -27,61 +27,7 @@
       <div class="action-inline"><span class="dot"></span><span class="meta">{{.T (printf "settings.%s" .Said)}}</span></div>
       {{end}}
 
-      {{if eq .Tab "email"}}
-      {{if .EmailHeld}}
-      <form id="email-hold-cancel" method="post" action="/-/profile/email-hold" hidden>
-        <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
-        <input type="hidden" name="zone" data-browser-zone>
-      </form>
-      {{end}}
-      <form method="post" action="/-/profile/email" class="profile-form">
-        <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
-        <input type="hidden" name="zone" data-browser-zone>
-        <div class="form-block">
-          <div class="form-row">
-            <span class="meta">
-              {{if not .Email}}{{.T "profile.email-none"}}
-              {{else if .EmailVerified}}{{esc .Email}} — {{.T "profile.email-verified"}}
-              {{else}}{{esc .Email}} — {{.T "profile.email-unverified"}}{{end}}
-              {{if .EmailPending}}<br>{{.T "profile.email-pending" "email" .EmailPending}}{{end}}
-            </span>
-            {{if .EmailHeld}}<span class="email-hold">{{.HoldNote}}<button type="submit" form="email-hold-cancel" class="btn-link">{{.T "profile.email-hold-cancel"}}</button></span>{{end}}
-          </div>
-          <div class="form-row">
-            <label class="label" for="id_email">{{.T "profile.email-new"}}</label>
-            <input type="email" name="email" id="id_email" value="{{esc .Email}}" maxlength="254" required>
-          </div>
-          <div class="form-row">
-            <label class="label" for="id_email_password">{{.T "profile.email-password"}}<span class="hint">{{.T "profile.email-password-hint"}}</span></label>
-            <input type="password" name="password" id="id_email_password" autocomplete="current-password">
-          </div>
-        </div>
-        <button class="btn-primary" type="submit">{{.T "profile.email-submit"}}</button>
-      </form>
-      {{else if eq .Tab "password"}}
-      <form method="post" action="/-/profile/password" class="profile-form">
-        <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
-        <input type="hidden" name="zone" data-browser-zone>
-        <div class="form-block">
-          <div class="form-row">
-            <label class="label" for="id_current">{{.T "profile.password-current"}}</label>
-            <input type="password" name="current" id="id_current" autocomplete="current-password" required>
-          </div>
-          <div class="form-row">
-            <label class="label" for="id_new1">{{.T "profile.password-new"}}</label>
-            <input type="password" name="new1" id="id_new1" autocomplete="new-password" required>
-          </div>
-          <div class="form-row">
-            <label class="label" for="id_new2">{{.T "profile.password-again"}}</label>
-            <input type="password" name="new2" id="id_new2" autocomplete="new-password" required>
-          </div>
-        </div>
-        <button class="btn-primary" type="submit">{{.T "profile.password-submit"}}</button>
-        <div class="action-row">
-          <a class="link-muted" href="/-/password_reset">{{.T "profile.password-forgot"}}</a>
-        </div>
-      </form>
-      {{else if eq .Tab "devices"}}
+      {{if eq .Tab "devices"}}
       <div class="profile-form">
         {{if .Devices}}
         <ul class="device-list">
@@ -155,6 +101,141 @@
           {{end}}
         </ul>
       </section>
+      {{end}}
+      {{else if eq .Tab "account"}}
+      {{if and .Deletion .Deletion.Confirm}}
+      <div class="profile-form account-delete">
+        <h2 class="account-delete-title">{{.T "account.delete-heading"}}</h2>
+        <form method="post" action="/-/profile/delete">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{esc $.CSRF}}">
+          <input type="hidden" name="zone" data-browser-zone>
+          <p class="meta">{{$.T "account.confirm-intro"}}</p>
+          <div class="form-block">
+            <div class="form-row">
+              <label class="label" for="id_delete_password">{{$.T "account.confirm-password"}}</label>
+              <input type="password" name="password" id="id_delete_password" autocomplete="current-password" required>
+            </div>
+            <div class="form-row account-lock">
+              <span class="account-lock-head">
+                <label class="label" for="id_lock_name">
+                  <input type="checkbox" name="lock_name" id="id_lock_name" value="1">
+                  {{$.T "account.lock-name"}}
+                </label>
+                <span class="hint-tip" tabindex="0" aria-describedby="account-lock-help">?<span class="tip" role="tooltip" id="account-lock-help">{{$.T "account.lock-help"}}</span></span>
+              </span>
+              <textarea name="lock_reason" id="id_lock_reason" rows="2" maxlength="500" placeholder="{{$.T "account.lock-reason"}}" aria-label="{{$.T "account.lock-reason"}}"></textarea>
+            </div>
+            <div class="form-row">
+              <label class="label" for="id_understood">
+                <input type="checkbox" name="understood" id="id_understood" value="1" required>
+                {{$.T "account.confirm-check"}}
+              </label>
+            </div>
+          </div>
+          <button class="btn-primary btn-danger" type="submit">{{$.T "account.confirm-submit"}}</button>
+          <div class="action-row">
+            <a class="link-muted" href="/-/profile/edit?tab=account">{{$.T "account.back"}}</a>
+          </div>
+        </form>
+      </div>
+      {{else}}
+      <div class="account-page">
+        <section class="account-section">
+          <h2 class="account-section-title">{{.T "account.section-email"}}</h2>
+          {{if .EmailHeld}}
+          <form id="email-hold-cancel" method="post" action="/-/profile/email-hold" hidden>
+            <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+            <input type="hidden" name="zone" data-browser-zone>
+          </form>
+          {{end}}
+          <form method="post" action="/-/profile/email" class="profile-form">
+            <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+            <input type="hidden" name="zone" data-browser-zone>
+            <div class="form-block">
+              <div class="form-row">
+                <span class="meta">
+                  {{if not .Email}}{{.T "profile.email-none"}}
+                  {{else if .EmailVerified}}{{esc .Email}} — {{.T "profile.email-verified"}}
+                  {{else}}{{esc .Email}} — {{.T "profile.email-unverified"}}{{end}}
+                  {{if .EmailPending}}<br>{{.T "profile.email-pending" "email" .EmailPending}}{{end}}
+                </span>
+                {{if .EmailHeld}}<span class="email-hold">{{.HoldNote}}<button type="submit" form="email-hold-cancel" class="btn-link">{{.T "profile.email-hold-cancel"}}</button></span>{{end}}
+              </div>
+              <div class="form-row">
+                <label class="label" for="id_email">{{.T "profile.email-new"}}</label>
+                <input type="email" name="email" id="id_email" value="{{esc .Email}}" maxlength="254" required>
+              </div>
+              <div class="form-row">
+                <label class="label" for="id_email_password">{{.T "profile.email-password"}}<span class="hint">{{.T "profile.email-password-hint"}}</span></label>
+                <input type="password" name="password" id="id_email_password" autocomplete="current-password">
+              </div>
+            </div>
+            <button class="btn-primary" type="submit">{{.T "profile.email-submit"}}</button>
+          </form>
+        </section>
+        <section class="account-section">
+          <h2 class="account-section-title">{{.T "account.section-password"}}</h2>
+          <form method="post" action="/-/profile/password" class="profile-form">
+            <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+            <input type="hidden" name="zone" data-browser-zone>
+            <div class="form-block">
+              <div class="form-row">
+                <label class="label" for="id_current">{{.T "profile.password-current"}}</label>
+                <input type="password" name="current" id="id_current" autocomplete="current-password" required>
+              </div>
+              <div class="form-row">
+                <label class="label" for="id_new1">{{.T "profile.password-new"}}</label>
+                <input type="password" name="new1" id="id_new1" autocomplete="new-password" required>
+              </div>
+              <div class="form-row">
+                <label class="label" for="id_new2">{{.T "profile.password-again"}}</label>
+                <input type="password" name="new2" id="id_new2" autocomplete="new-password" required>
+              </div>
+            </div>
+            <button class="btn-primary" type="submit">{{.T "profile.password-submit"}}</button>
+            <div class="action-row">
+              <a class="link-muted" href="/-/password_reset">{{.T "profile.password-forgot"}}</a>
+            </div>
+          </form>
+        </section>
+        {{with .Deletion}}
+        <section class="account-section account-danger">
+          <h2 class="account-section-title">{{$.T "account.delete-heading"}}</h2>
+          <p class="meta">{{if .First}}{{$.T "account.activity-line" "when" ($.Time .First) "days" .ActiveDays "sites" .Sites}}{{else}}{{$.T "account.first-none"}}{{end}}</p>
+          <dl class="stats">
+            <div><dt>{{$.T "account.edits"}}</dt><dd>{{.Edits}}</dd></div>
+            <div><dt>{{$.T "account.posts"}}</dt><dd>{{.Posts}}</dd></div>
+            <div><dt>{{$.T "account.votes"}}</dt><dd>{{.Votes}}</dd></div>
+            <div><dt>{{$.T "account.pages"}}</dt><dd>{{.Pages}}</dd></div>
+          </dl>
+          {{if or .Roles .Superuser}}
+          <div class="account-roles">
+            <h3>{{$.T "account.roles"}}</h3>
+            {{if .Roles}}<ul>{{range .Roles}}<li><span class="account-role-site">{{esc .Site}}</span><span>{{esc .Roles}}</span></li>{{end}}</ul>{{end}}
+            {{if .Superuser}}<p class="meta">{{$.T "account.superuser"}}</p>{{end}}
+          </div>
+          {{end}}
+          <ol class="account-timeline">
+            <li><strong>{{$.T "account.step-now"}}</strong><span>{{$.T "account.step-now-body"}}</span></li>
+            <li><strong>{{$.T "account.step-window" "days" .Days}}</strong><span>{{$.T "account.step-window-body"}}</span></li>
+            <li><strong>{{$.T "account.step-after"}}</strong><span>{{$.T "account.step-after-body"}}</span></li>
+          </ol>
+          <div class="account-effects">
+            <div><h3>{{$.T "account.kept-title"}}</h3><p>{{$.T "account.term-kept"}}</p></div>
+            <div><h3>{{$.T "account.cleared-title"}}</h3><p>{{$.T "account.term-cleared"}}</p></div>
+          </div>
+          {{if .Blockers}}
+          <div class="error-inline account-blockers">
+            <span class="marker">{{$.T "account.blocked"}}</span>
+            <ul>{{range .Blockers}}<li>{{esc .}}</li>{{end}}</ul>
+            {{if .Waiting}}<a href="/-/my-tickets">{{$.T "account.open-tickets"}}</a>{{end}}
+          </div>
+          {{else}}
+          <div class="account-delete-go"><a class="btn-danger-outline" href="/-/profile/edit?tab=account&amp;step=confirm">{{$.T "account.delete-continue"}}</a></div>
+          {{end}}
+        </section>
+        {{end}}
+      </div>
       {{end}}
       {{else}}
       <form method="post" action="/-/profile/name" class="profile-form profile-name">

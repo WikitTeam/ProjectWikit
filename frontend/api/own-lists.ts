@@ -76,6 +76,10 @@ export async function clearAllOwnTickets() {
   return await wFetch<{ hidden: number }>(`/pw-api/my-tickets`, { method: 'DELETE', sendJson: true, body: { all: true } })
 }
 
+export async function withdrawOwnTicket(kind: string, id: string) {
+  return await wFetch<{ status: string }>(`/pw-api/my-tickets/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`, { method: 'POST', sendJson: true, body: {} })
+}
+
 export async function getOwnTicket(kind: string, id: string) {
   return await wFetch<TicketDetail>(`/pw-api/my-tickets/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`)
 }

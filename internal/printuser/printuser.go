@@ -15,6 +15,7 @@ const (
 	AnonAvatar    = "/-/static/images/anon_avatar.png"
 	DefaultAvatar = "/-/static/images/default_avatar.png"
 	WikidotAvatar = "/-/static/images/wikidot_avatar.png"
+	DeletedAvatar = "/-/static/images/deleted_avatar.svg"
 )
 
 const (
@@ -22,6 +23,7 @@ const (
 	TypeWikidot = "wikidot"
 	TypeSystem  = "system"
 	TypeBot     = "bot"
+	TypeDeleted = "deleted"
 )
 
 type User struct {
@@ -89,7 +91,27 @@ func (r *Renderer) External(username string, opts Options) string {
 	return b.String()
 }
 
+func (u User) Deleted() bool {
+	return u.Type == TypeDeleted || (u.Type == TypeWikidot && u.WikidotUsername == "")
+}
+
+func (r *Renderer) deleted(u User, opts Options) string {
+	name := escape.HTML(r.text("user-deleted"))
+	href := `/-/users/` + escape.HTML(u.URLName())
+	var b strings.Builder
+	b.WriteString(`<span class="printuser w-user deleted` + classAdd(opts) + `" data-user-id="` +
+		strconv.FormatInt(u.ID, 10) + `">`)
+	if opts.Avatar {
+		b.WriteString(`<a href="` + href + `"><img class="small" src="` + DeletedAvatar + `" alt="` + name + `"></a>`)
+	}
+	b.WriteString(`<a href="` + href + `">` + name + `</a></span>`)
+	return b.String()
+}
+
 func (r *Renderer) User(u User, rs []roles.Role, opts Options) (string, error) {
+	if u.Deleted() {
+		return r.deleted(u, opts), nil
+	}
 	tails, err := r.Tails(u, rs)
 	if err != nil {
 		return "", err

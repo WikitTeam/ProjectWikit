@@ -43,6 +43,10 @@ func (h *OwnRows) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.clearTickets(w, r)
 		return
 	}
+	if r.Method == http.MethodPost && detail {
+		h.withdrawTicket(w, r)
+		return
+	}
 	if r.Method != http.MethodGet || (r.URL.Path != RatingsPath && r.URL.Path != LikedPostsPath && r.URL.Path != MyTicketsPath && !detail) {
 		h.next.ServeHTTP(w, r)
 		return
@@ -308,6 +312,46 @@ func (h *OwnRows) clearTickets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, err := wikijson.Marshal(wikijson.Object{{Key: "hidden", Value: hidden}})
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (h *OwnRows) withdrawTicket(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	loc := h.deps.Bundle.For(ctx)
+	user := auth.FromContext(ctx)
+	if user == nil {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		return
+	}
+	current := site.FromContext(ctx)
+	if current == nil {
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	if err := csrf.Verify(r, []string{current.Domain}); err != nil {
+		refuseCSRF(w, r, loc)
+		return
+	}
+	kind, id, ok := ownTicketRef(strings.TrimPrefix(r.URL.Path, MyTicketPrefix))
+	if !ok {
+		writeJSON(w, http.StatusNotFound, field("error", loc.T("api-ticket-not-found")))
+		return
+	}
+	closed, err := h.deps.DB.WithdrawOwnTicket(ctx, user.ID, kind, id)
+	if err != nil {
+		h.deps.log().Error("withdraw own ticket", "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	if !closed {
+		writeJSON(w, http.StatusConflict, field("error", loc.T("api-ticket-not-pending")))
+		return
+	}
+	body, err := wikijson.Marshal(wikijson.Object{{Key: "status", Value: db.OwnWithdrawn}})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
 		return

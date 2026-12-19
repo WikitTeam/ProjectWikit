@@ -56,8 +56,10 @@ func (d *DB) CreateBot(ctx context.Context, siteID int64, username, apiKey strin
 }
 
 var qUsernameTaken = register("UsernameTaken", `
-SELECT EXISTS (
-	SELECT 1 FROM web_user WHERE username = $1 OR wikidot_username = $1)`)
+SELECT EXISTS (SELECT 1 FROM web_user WHERE username = $1 OR wikidot_username = $1)
+	OR EXISTS (SELECT 1 FROM pwikit_account_deletion WHERE username = $1)
+	OR EXISTS (SELECT 1 FROM pwikit_username_lock WHERE username = $1)
+	OR $1 ~* '^deleted-[0-9]+$'`)
 
 func (d *DB) UsernameTaken(ctx context.Context, name string) (bool, error) {
 	var taken bool

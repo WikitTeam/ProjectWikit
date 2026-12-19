@@ -94,6 +94,12 @@ interface NotificationPostLike extends BaseNotification {
   post: NotificationEntity
 }
 
+interface NotificationUsernameLock extends BaseNotification {
+  type: 'username_lock'
+  username: string
+  reason: string
+}
+
 interface NotificationReleaseAvailable extends BaseNotification {
   type: 'release_available'
   version: string
@@ -174,6 +180,7 @@ export type Notification =
   | NotificationDirectMessage
   | NotificationPostLike
   | NotificationReleaseAvailable
+  | NotificationUsernameLock
   | NotificationUpdateRolledBack
   | NotificationNewTicket
   | NotificationTicketResult

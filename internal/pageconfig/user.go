@@ -5,6 +5,7 @@ import (
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
+	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/roles"
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
@@ -78,6 +79,10 @@ func SignedInUserJSON(u *db.User, userRoles []roles.Role, showAvatar, editor boo
 	}
 	if u.Avatar != "" {
 		out.Avatar = "/local--files/" + u.Avatar
+	}
+	if u.Deleted() {
+		out.Type, out.Avatar = db.UserTypeDeleted, printuser.DeletedAvatar
+		out.Roles, out.Staff, out.Admin = []string{}, false, false
 	}
 	return out
 }

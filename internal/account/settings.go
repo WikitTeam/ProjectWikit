@@ -42,6 +42,7 @@ var outcomes = []string{
 	"password-changed", "password-wrong", "password-unusable", "password-mismatch", "password-weak",
 	"name-changed", "name-cooldown", "name-taken", "name-invalid",
 	"email-hold-cancelled", "devices-ended", "devices-others-ended", "devices-gone", "notify-unmuted",
+	"account-unchecked", "account-password-wrong", "account-blocked", "account-restored",
 }
 
 type SettingsHandler struct {
@@ -110,6 +111,9 @@ func (h *SettingsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case leavePath:
 		h.leave(w, r, user)
+		return
+	case deletePath:
+		h.deleteAccount(w, r, loc, user)
 		return
 	default:
 		h.deps.notFound(w, r)

@@ -28,7 +28,7 @@ const (
 
 const bindingCooldown = 7 * 24 * time.Hour
 
-const settingsEmailPath = profilePath + "?tab=email"
+const settingsEmailPath = profilePath + "?tab=account"
 
 type EmailHandler struct {
 	deps Deps

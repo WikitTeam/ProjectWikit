@@ -20,7 +20,7 @@ import (
 
 const reportSlug = "reports"
 
-var reportStatuses = []string{db.ReportPending, db.ReportReviewed, db.ReportDismissed}
+var reportStatuses = []string{db.ReportPending, db.ReportReviewed, db.ReportDismissed, db.OwnWithdrawn}
 
 func init() {
 	register(screen{slug: reportSlug, label: "admin.reports", need: perms.ViewUserReports, serve: (*Handler).reports})

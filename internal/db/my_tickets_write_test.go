@@ -131,6 +131,14 @@ func TestHideOwnTicketsOnlyHidesForTheSubmitter(t *testing.T) {
 		d.pool.Exec(context.Background(), `DELETE FROM web_userreport WHERE id = $1`, report)
 	})
 
+	if hidden, err := d.HideOwnTickets(ctx, author, []OwnTicketRef{{Kind: TicketKind, ID: ticket}}, now); err != nil || hidden != 0 {
+		t.Errorf("HideOwnTickets(pending) = %d, %v, want 0, nil", hidden, err)
+	}
+	for _, ref := range []OwnTicketRef{{Kind: TicketKind, ID: ticket}, {Kind: ReportKind, ID: report}} {
+		if ok, err := d.WithdrawOwnTicket(ctx, author, ref.Kind, ref.ID); err != nil || !ok {
+			t.Fatalf("WithdrawOwnTicket(%s %d) = %t, %v, want true, nil", ref.Kind, ref.ID, ok, err)
+		}
+	}
 	hidden, err := d.HideOwnTickets(ctx, author, []OwnTicketRef{{Kind: TicketKind, ID: ticket}, {Kind: TicketKind, ID: foreign}}, now)
 	if err != nil {
 		t.Fatalf("HideOwnTickets() err = %v, want nil", err)
@@ -158,5 +166,47 @@ func TestHideOwnTicketsOnlyHidesForTheSubmitter(t *testing.T) {
 	}
 	if _, err := d.AdminReport(ctx, site, report); err != nil {
 		t.Errorf("AdminReport(hidden by reporter) err = %v, want nil", err)
+	}
+}
+
+func TestWithdrawOwnTicketClearsTheWayForDeletion(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := context.Background()
+	site := scratchSite(t, d)
+	author := scratchUser(t, d, "probe-own-withdraw")
+	other := scratchUser(t, d, "probe-own-withdraw-other")
+	now := time.Now().UTC().Truncate(time.Second)
+
+	ticket, err := d.CreateTicket(ctx, site, TicketKind, "help", "body", "", author, now)
+	if err != nil {
+		t.Fatalf("CreateTicket() err = %v, want nil", err)
+	}
+	t.Cleanup(func() {
+		d.pool.Exec(context.Background(), `DELETE FROM web_userticket WHERE id = $1`, ticket)
+	})
+
+	if n, err := d.PendingOwnTickets(ctx, author); err != nil || n != 1 {
+		t.Errorf("PendingOwnTickets() = %d, %v, want 1, nil", n, err)
+	}
+	if err := d.DeleteAccount(ctx, author, "Deleted account", now, now.Add(time.Hour)); !errors.Is(err, ErrPendingTickets) {
+		t.Errorf("DeleteAccount(with a pending ticket) err = %v, want ErrPendingTickets", err)
+	}
+	if ok, err := d.WithdrawOwnTicket(ctx, other, TicketKind, ticket); err != nil || ok {
+		t.Errorf("WithdrawOwnTicket(someone else's) = %t, %v, want false, nil", ok, err)
+	}
+	if ok, err := d.WithdrawOwnTicket(ctx, author, MembershipApplyKind, ticket); err != nil || ok {
+		t.Errorf("WithdrawOwnTicket(wrong kind) = %t, %v, want false, nil", ok, err)
+	}
+	if ok, err := d.WithdrawOwnTicket(ctx, author, TicketKind, ticket); err != nil || !ok {
+		t.Errorf("WithdrawOwnTicket() = %t, %v, want true, nil", ok, err)
+	}
+	if ok, err := d.WithdrawOwnTicket(ctx, author, TicketKind, ticket); err != nil || ok {
+		t.Errorf("WithdrawOwnTicket(again) = %t, %v, want false, nil", ok, err)
+	}
+	if n, err := d.PendingOwnTickets(ctx, author); err != nil || n != 0 {
+		t.Errorf("PendingOwnTickets(after withdrawing) = %d, %v, want 0, nil", n, err)
+	}
+	if err := d.DeleteAccount(ctx, author, "Deleted account", now, now.Add(time.Hour)); err != nil {
+		t.Errorf("DeleteAccount(after withdrawing) err = %v, want nil", err)
 	}
 }

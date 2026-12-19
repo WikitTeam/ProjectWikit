@@ -27,10 +27,10 @@ func TestSettingsTab(t *testing.T) {
 	cases := []struct{ query, want string }{
 		{"", shell.SettingsTabBasic},
 		{"?saved=1", shell.SettingsTabBasic},
-		{"?tab=password", shell.SettingsTabPassword},
-		{"?said=email-sent", shell.SettingsTabEmail},
+		{"?tab=password", shell.SettingsTabAccount},
+		{"?said=email-sent", shell.SettingsTabAccount},
 		{"?said=name-cooldown", shell.SettingsTabBasic},
-		{"?said=password-wrong", shell.SettingsTabPassword},
+		{"?said=password-wrong", shell.SettingsTabAccount},
 		{"?said=unknown-thing", shell.SettingsTabBasic},
 		{"?tab=elsewhere", shell.SettingsTabBasic},
 	}

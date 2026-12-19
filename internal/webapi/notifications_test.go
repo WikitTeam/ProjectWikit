@@ -10,7 +10,7 @@ import (
 
 func siteField(t *testing.T, one db.Notification, current *db.Site) (wikijson.Object, bool) {
 	t.Helper()
-	out, err := notificationJSON(one, current, "https")
+	out, err := notificationJSON(one, current, "https", nil)
 	if err != nil {
 		t.Fatalf("notificationJSON() err = %v, want nil", err)
 	}
@@ -62,4 +62,31 @@ func TestNotificationJSONLeavesANotificationWithoutASiteAlone(t *testing.T) {
 	if site, ok := siteField(t, likeFrom(0), &db.Site{ID: 1}); ok {
 		t.Errorf("notificationJSON() site = %v, want none", site)
 	}
+}
+
+func TestNotificationJSONShowsDeletedUser(t *testing.T) {
+	one := db.Notification{ID: 1, Type: db.NotifyNewArticleRevision, Meta: []byte(`{"user":{"id":8,"name":"Lumen","type":"normal","username":"lumen","urlName":"lumen"}}`)}
+	out, err := notificationJSON(one, nil, "https", map[int64]bool{8: true})
+	if err != nil {
+		t.Fatalf("notificationJSON() err = %v, want nil", err)
+	}
+	for _, f := range out {
+		if f.Key != "user" {
+			continue
+		}
+		person, ok := f.Value.(wikijson.Object)
+		if !ok {
+			t.Fatalf("notificationJSON() user = %T, want wikijson.Object", f.Value)
+		}
+		for _, g := range person {
+			if g.Key == "type" && g.Value != db.UserTypeDeleted {
+				t.Errorf("notificationJSON() user.type = %v, want %q", g.Value, db.UserTypeDeleted)
+			}
+			if g.Key == "urlName" && g.Value != "deleted-8" {
+				t.Errorf("notificationJSON() user.urlName = %v, want %q", g.Value, "deleted-8")
+			}
+		}
+		return
+	}
+	t.Error("notificationJSON() has no user, want one")
 }

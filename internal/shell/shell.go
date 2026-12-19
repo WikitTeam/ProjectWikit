@@ -299,6 +299,7 @@ type SiteChoice struct {
 
 type Profile struct {
 	ID          int64
+	Deleted     bool
 	ProfileURL  string
 	DisplayName string
 	Avatar      string
@@ -360,6 +361,7 @@ const (
 	SettingsTabPassword = "password"
 	SettingsTabDevices  = "devices"
 	SettingsTabNotify   = "notify"
+	SettingsTabAccount  = "account"
 )
 
 const (
@@ -538,6 +540,8 @@ type ProfileEdit struct {
 
 	Devices []Device
 
+	Deletion *Deletion
+
 	Tab  string
 	Tabs []ProfileTab
 
@@ -663,6 +667,27 @@ func (v profileEditView) Time(at any) string {
 		strconv.FormatInt(t.Unix(), 10) + `000" data-format="` +
 		escape.HTML(v.T("profile.date-format-js")) + `" style="display: inline">` +
 		escape.HTML(timezone.Label(t)+" "+t.Format("2006-01-02 15:04")) + `</span>`
+}
+
+type Deletion struct {
+	Confirm    bool
+	First      *time.Time
+	ActiveDays int
+	Sites      int
+	Edits      int
+	Posts      int
+	Votes      int
+	Pages      int
+	Roles      []DeletionRoles
+	Superuser  bool
+	Blockers   []string
+	Waiting    int
+	Days       int
+}
+
+type DeletionRoles struct {
+	Site  string
+	Roles string
 }
 
 type Device struct {

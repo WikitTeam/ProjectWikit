@@ -71,6 +71,7 @@ type pageStack struct {
 	tickets       http.Handler
 	emailLinks    http.Handler
 	settings      http.Handler
+	restore       http.Handler
 	adminPages    http.Handler
 	allArticles   http.Handler
 	favesAPI      http.Handler
@@ -79,8 +80,8 @@ type pageStack struct {
 	fileAPI       http.Handler
 	systemMissing http.Handler
 	unresolved    http.Handler
-	resolve       func(http.Handler) http.Handler
 	frameShadow   func(*http.Request, string) (string, error)
+	resolve       func(http.Handler) http.Handler
 	inbox         *inbox.Hub
 	rooms         *inbox.Hub
 	close         func()
@@ -131,8 +132,8 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack := &pageStack{
 		articles:      pages,
 		siteFrame:     pages.SiteFrame(),
-		code:          localitem.NewCode(items),
 		frameShadow:   pages.FrameShadow,
+		code:          localitem.NewCode(items),
 		html:          localitem.NewHTML(items),
 		theme:         localitem.NewTheme(items),
 		moduleAPI:     webapi.New(api, next),
@@ -189,6 +190,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.tickets = account.NewTickets(accounts)
 	stack.emailLinks = account.NewEmail(accounts)
 	stack.settings = account.NewSettings(accounts)
+	stack.restore = account.NewRestore(accounts)
 
 	adminPages, err := admin.New(admin.Deps{
 		DB: conn, Bundle: bundle, Assets: static.NewAssets(assets), Storage: files,
@@ -216,6 +218,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 	stack.tickets = resolved(stack.tickets)
 	stack.emailLinks = resolved(stack.emailLinks)
 	stack.settings = resolved(stack.settings)
+	stack.restore = resolved(stack.restore)
 	stack.adminPages = resolved(stack.adminPages)
 	stack.articleAPI = resolved(stack.articleAPI)
 	stack.allArticles = resolved(stack.allArticles)

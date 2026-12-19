@@ -25,7 +25,7 @@
         <div class="id">
           <div class="id-text">
             <div class="name">
-              <span>{{esc .DisplayName}}</span>
+              <span>{{esc .DisplayName}}{{if .Deleted}}{{.T "profile.user-id" "id" .ID}}{{end}}</span>
             </div>
             {{if .Subtitle}}<div class="meta">{{esc .Subtitle}}</div>{{end}}
             {{if .Socials}}

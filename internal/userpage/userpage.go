@@ -242,6 +242,10 @@ func (h *Handler) data(r *http.Request, loc *i18n.Localizer, current *db.Site,
 		TimeZone:    site.Zone(ctx),
 	}
 
+	if profile.Deleted() {
+		return h.deletedData(r, loc, current, profile, viewer, data)
+	}
+
 	titles, err := h.titles(ctx, loc, profile)
 	if err != nil {
 		return shell.Profile{}, err
@@ -830,4 +834,46 @@ func (h *Handler) pages(ctx context.Context, current *db.Site, profile *db.Profi
 		})
 	}
 	return out, nil
+}
+
+func (h *Handler) deletedData(r *http.Request, loc *i18n.Localizer, current *db.Site,
+	profile *db.Profile, viewer *db.User, data shell.Profile) (shell.Profile, error) {
+
+	ctx := r.Context()
+	data.Deleted = true
+	data.DisplayName = loc.T("user-deleted")
+	data.Avatar = printuser.DeletedAvatar
+	data.FromWikidot, data.FullName, data.Bio = false, "", ""
+	deletion, err := h.deps.DB.AccountDeletion(ctx, profile.ID)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		return shell.Profile{}, err
+	}
+	if deletion != nil {
+		data.Subtitle = loc.T("profile.deleted-on", "when", deletion.DeletedAt.In(site.Zone(ctx)).Format("2006-01-02"))
+	}
+
+	data.Tab = tabOf(r)
+	data.Tabs = tabs(r, loc, data.Tab)
+	span, from, to := windowOf(r, site.Zone(ctx))
+	switch data.Tab {
+	case shell.ProfileTabEdits:
+		data.Edits, err = h.edits(r, loc, current, profile, viewer, span)
+		data.Edits.Tab, data.Edits.From, data.Edits.To = data.Tab, from, to
+	case shell.ProfileTabPosts:
+		data.Posts, err = h.posts(r, loc, current, profile, viewer, span, true)
+		data.Posts.Tab, data.Posts.From, data.Posts.To = data.Tab, from, to
+	case shell.ProfileTabPages:
+		var all []shell.ProfilePage
+		all, err = h.pages(ctx, current, profile, viewer, false, span)
+		page, pages := pageOf(r, pagesParam, len(all))
+		data.Pages = all[min(len(all), (page-1)*historyPerPage):min(len(all), page*historyPerPage)]
+		data.PagesPagination = listpages.PaginationLinks(loc, pageHref(r, pagesParam), page, pages)
+		data.PagesFrom, data.PagesTo = from, to
+	default:
+		err = h.activity(r, loc, current, profile, viewer, &data)
+	}
+	if err != nil {
+		return shell.Profile{}, err
+	}
+	return data, nil
 }

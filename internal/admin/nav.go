@@ -137,6 +137,7 @@ var screenTemplates = map[string][]string{
 	sectionSlug:        {"forum_section_form.html", "forum_section_list.html"},
 	siteSlug:           {"site_form.html"},
 	suspiciousSlug:     {"suspicious.html"},
+	usernameLockSlug:   {"username_lock_list.html"},
 	tagCategorySlug:    {"tag_category_form.html", "tag_category_list.html"},
 	tagSlug:            {"tag_form.html", "tag_list.html"},
 	themeSlug:          {"theme_form.html", "theme_list.html"},

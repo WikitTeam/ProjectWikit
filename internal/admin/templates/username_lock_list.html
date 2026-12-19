@@ -1,0 +1,44 @@
+{{define "username_lock_list.html"}}
+{{template "form_error" .Error}}
+<div class="widget-box narrow">
+  <div class="widget-title"><i class="fas fa-user-lock"></i><h5>{{t "admin.username-lock-new"}}</h5></div>
+  <div class="widget-content">
+    <p class="hint">{{t "admin.username-locks-hint"}}</p>
+    <form method="POST" action="{{esc .Action}}">
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+      {{template "row_text" dict "n" "username" "k" "admin.f-username" "v" .Username "w" "narrow-4"}}
+      {{template "row_text" dict "n" "reason" "k" "admin.sanction-reason" "v" .Reason "w" "narrow-5"}}
+      <div class="form-actions"><button type="submit" class="btn btn-danger"><i class="fas fa-lock"></i>{{t "admin.username-lock"}}</button></div>
+    </form>
+  </div>
+</div>
+<table class="table table-hover">
+  <thead>
+    <tr>
+      <th>{{t "admin.f-username"}}</th>
+      <th>{{t "admin.sanction-reason"}}</th>
+      <th>{{t "admin.username-lock-state"}}</th>
+      <th class="right"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Locks}}
+    <tr>
+      <td class="stamp">{{esc .Username}}</td>
+      <td>{{if .Reason}}{{esc .Reason}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
+      <td>{{if .LockedAt}}{{t "admin.username-locked-by" "name" .LockedBy}} <span class="stamp">{{when .LockedAt}}</span>{{else}}<span class="label label-warning">{{t "admin.username-lock-pending"}}</span> {{t "admin.username-lock-requested-by" "name" .RequestedBy}} <span class="stamp">{{when .RequestedAt}}</span>{{end}}</td>
+      <td class="right">
+        <form method="POST" action="{{esc $.Action}}">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{esc $.CSRF}}">
+          <input type="hidden" name="username" value="{{esc .Username}}">
+          {{if not .LockedAt}}<button type="submit" class="btn btn-mini btn-danger"><i class="fas fa-lock"></i>{{t "admin.username-lock-approve"}}</button>{{end}}
+          <button type="submit" name="unlock" value="1" class="btn btn-mini"><i class="fas fa-unlock"></i>{{if .LockedAt}}{{t "admin.username-unlock"}}{{else}}{{t "admin.username-lock-reject"}}{{end}}</button>
+        </form>
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="4" class="muted">{{t "admin.empty"}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}

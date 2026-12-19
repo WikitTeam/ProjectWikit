@@ -25,6 +25,7 @@ const (
 	NotifyRoleRevoked        = "role_revoked"
 	NotifySanctioned         = "sanctioned"
 	NotifySanctionLifted     = "sanction_lifted"
+	NotifyUsernameLock       = "username_lock"
 )
 
 // Every kind outside these, bar direct messages, is a notice.

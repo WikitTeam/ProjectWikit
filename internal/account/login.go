@@ -75,6 +75,12 @@ func (h *LoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if user == nil && form.Error == "" {
+			if to, err := h.deps.restoreAfterLogin(ctx, r, h.loginName(form.Username), r.PostFormValue("password")); err != nil {
+				h.deps.logger().Error("look up deleted account", "err", err)
+			} else if to != "" {
+				redirect(w, to, http.StatusFound)
+				return
+			}
 			form.Error = loc.T("login.error-credentials")
 		} else if user != nil {
 			if err := h.deps.signIn(ctx, w, r, user); err != nil {
@@ -152,6 +158,13 @@ func inactiveMessage(ctx context.Context, loc *i18n.Localizer, until *time.Time)
 	}
 	local := until.In(site.Zone(ctx))
 	return loc.T("login.error-inactive-until", "when", timezone.Label(local)+" "+local.Format("2006-01-02 15:04"))
+}
+
+func (h *LoginHandler) loginName(name string) string {
+	if canonical := wikidot.CanonicalizeUsername(name); canonical != "" {
+		return canonical
+	}
+	return name
 }
 
 func (h *LoginHandler) lookup(ctx context.Context, name string) (*db.User, string, error) {

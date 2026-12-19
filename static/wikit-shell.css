@@ -182,6 +182,7 @@ body.wikit-page .system-content .content form label.label {
   color: var(--ink);
   font-size: 15px;
 }
+.wikit-scope .form-row label > input[type=checkbox] { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
 .wikit-scope .form-row input::placeholder,
 .wikit-scope .form-row textarea::placeholder { color: var(--muted); opacity: 0.55; }
 .wikit-scope .form-row:focus-within { background: var(--well); }
@@ -789,6 +790,58 @@ body.wikit-page .system-container:has(.auth-shell) .site-footer a:focus-visible 
 .wikit-scope .app-shell .notify-choices input { width: auto; margin: 0; }
 
 .wikit-scope .app-shell .mute-list { margin-top: 28px; }
+.wikit-scope .app-shell .account-delete { gap: 0; }
+.wikit-scope .app-shell .account-delete form { display: flex; flex-direction: column; gap: 18px; }
+.wikit-scope .app-shell .account-delete h2.account-delete-title { margin: 0 0 4px; font-size: 18px; font-weight: 600; color: var(--ink); }
+.wikit-scope .app-shell .account-lock-head { display: flex; align-items: center; gap: 2px; }
+.wikit-scope .app-shell .account-lock textarea { display: none; resize: vertical; }
+.wikit-scope .app-shell .account-lock:has(#id_lock_name:checked) textarea { display: block; }
+.wikit-scope .hint-tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 4px; border: 1px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: 10px; line-height: 1; cursor: help; vertical-align: 1px; }
+.wikit-scope .hint-tip .tip { display: none; position: absolute; left: -12px; top: calc(100% + 8px); width: max-content; max-width: 260px; padding: 8px 10px; border-radius: var(--rad); background: var(--ink); color: var(--paper); font-size: 12px; line-height: 1.5; font-weight: 400; z-index: 10; }
+.wikit-scope .hint-tip:hover .tip,
+.wikit-scope .hint-tip:focus .tip { display: block; }
+.wikit-scope .app-shell .account-blockers { flex-direction: column; gap: 4px; margin-top: 18px; }
+.wikit-scope .app-shell .account-page { max-width: 560px; }
+.wikit-scope .app-shell .account-section { padding: 0 0 28px; }
+.wikit-scope .app-shell .account-section + .account-section { padding-top: 24px; border-top: 1px solid var(--rule); }
+.wikit-scope .app-shell .account-section-title { margin: 0 0 14px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.wikit-scope .app-shell .account-danger .account-section-title { color: var(--danger); }
+.wikit-scope .app-shell .account-danger > .meta { margin: 0 0 12px; }
+.wikit-scope .app-shell .account-danger h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.wikit-scope .app-shell .account-roles { margin: 4px 0 20px; }
+.wikit-scope .app-shell .account-roles ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--rule); border-radius: var(--rad-sm); }
+.wikit-scope .app-shell .account-roles li { display: flex; gap: 12px; padding: 7px 12px; font-size: 13px; color: var(--ink); }
+.wikit-scope .app-shell .account-roles li + li { border-top: 1px solid var(--rule); }
+.wikit-scope .app-shell .account-role-site { flex: 0 0 9em; color: var(--muted); overflow-wrap: anywhere; }
+.wikit-scope .app-shell .account-roles .meta { margin: 8px 0 0; }
+.wikit-scope .app-shell .account-timeline { counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 0 20px; padding: 0; list-style: none; }
+.wikit-scope .app-shell .account-timeline li { position: relative; padding: 22px 12px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.wikit-scope .app-shell .account-timeline li::before { content: ""; position: absolute; top: 5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); border: 2px solid var(--danger); }
+.wikit-scope .app-shell .account-timeline li::after { content: ""; position: absolute; top: 10px; left: 15px; right: 4px; height: 1px; background: var(--rule); }
+.wikit-scope .app-shell .account-timeline li:last-child::after { display: none; }
+.wikit-scope .app-shell .account-timeline li:last-child::before { background: var(--danger); }
+.wikit-scope .app-shell .account-timeline strong { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 600; }
+.wikit-scope .app-shell .account-effects { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wikit-scope .app-shell .account-effects > div { padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--rad-sm); }
+.wikit-scope .app-shell .account-effects > div + div { border-color: color-mix(in srgb, var(--danger) 35%, var(--rule)); }
+.wikit-scope .app-shell .account-effects p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.wikit-scope .app-shell .account-delete-go { margin-top: 20px; }
+.wikit-scope .app-shell .btn-danger-outline { display: inline-block; padding: 9px 18px; border: 1px solid var(--danger); border-radius: var(--rad); color: var(--danger); font-size: 13px; font-weight: 600; text-decoration: none; }
+.wikit-scope .app-shell .btn-danger-outline:hover { background: var(--danger); color: #fff; }
+@media (max-width: 640px) {
+  .wikit-scope .app-shell .account-timeline { grid-template-columns: 1fr; gap: 12px; }
+  .wikit-scope .app-shell .account-timeline li { padding: 0 0 0 20px; }
+  .wikit-scope .app-shell .account-timeline li::before { top: 4px; }
+  .wikit-scope .app-shell .account-timeline li::after { display: none; }
+  .wikit-scope .app-shell .account-effects { grid-template-columns: 1fr; }
+  .wikit-scope .app-shell .account-role-site { flex-basis: 7em; }
+}
+.wikit-scope .app-shell .account-blockers ul { margin: 0; padding-left: 1.2em; }
+.wikit-scope .app-shell .account-blockers a { color: var(--danger); font-weight: 600; }
+body.wikit-page .system-content .content .btn-primary.btn-danger,
+.wikit-scope .btn-primary.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+body.wikit-page .system-content .content .btn-primary.btn-danger:hover,
+.wikit-scope .btn-primary.btn-danger:hover { background: #8f1d1d; border-color: #8f1d1d; color: #fff; }
 .wikit-scope .app-shell .mute-list h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .wikit-scope .app-shell .mute-list .hint { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
 .wikit-scope .app-shell .mute-list ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }

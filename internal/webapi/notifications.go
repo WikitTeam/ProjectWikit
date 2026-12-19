@@ -2,6 +2,7 @@ package webapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/csrf"
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
+	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
@@ -44,6 +46,7 @@ var notificationKinds = []string{
 	db.NotifyRoleRevoked,
 	db.NotifySanctioned,
 	db.NotifySanctionLifted,
+	db.NotifyUsernameLock,
 }
 
 type Notifications struct {
@@ -127,11 +130,17 @@ func (h *Notifications) list(w http.ResponseWriter, r *http.Request, loc *i18n.L
 
 	current := site.FromContext(ctx)
 	scheme := h.deps.Trust.Scheme(r)
+	gone, err := h.deps.DB.DeletedUsersAmong(ctx, notifiedUsers(found))
+	if err != nil {
+		h.deps.log().Error("list notifications", "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
 	rendered := make(wikijson.Array, 0, len(found))
 	ids := make([]int64, 0, len(found))
 	for _, one := range found {
 		ids = append(ids, one.ID)
-		body, err := notificationJSON(one, current, scheme)
+		body, err := notificationJSON(one, current, scheme, gone)
 		if err != nil {
 			h.deps.log().Error("render notification", "id", one.ID, "err", err)
 			writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
@@ -251,7 +260,7 @@ var namesSite = []string{db.NotifyRoleGranted, db.NotifyRoleRevoked, db.NotifySa
 
 // The stored meta is spread over the envelope, so a reader sees the same shape
 // the notification was written with plus the four fields every kind carries.
-func notificationJSON(one db.Notification, current *db.Site, scheme string) (wikijson.Object, error) {
+func notificationJSON(one db.Notification, current *db.Site, scheme string, gone map[int64]bool) (wikijson.Object, error) {
 	out := wikijson.Object{
 		{Key: "id", Value: one.ID},
 		{Key: "type", Value: one.Type},
@@ -273,9 +282,42 @@ func notificationJSON(one db.Notification, current *db.Site, scheme string) (wik
 		return out, nil
 	}
 	for _, key := range sortedKeys(fields) {
+		if id, ok := notifiedUser(fields[key], key); ok && gone[id] {
+			person := fields[key].(map[string]any)
+			person["type"], person["avatar"] = db.UserTypeDeleted, printuser.DeletedAvatar
+			person["username"], person["urlName"] = db.DeletedUsername(id), db.DeletedUsername(id)
+		}
 		out = append(out, wikijson.Field{Key: key, Value: fromJSON(fields[key])})
 	}
 	return out, nil
+}
+
+var userFields = []string{"user", "author"}
+
+func notifiedUser(value any, key string) (int64, bool) {
+	person, ok := value.(map[string]any)
+	if !ok || !slices.Contains(userFields, key) {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(fmt.Sprint(person["id"]), 10, 64)
+	return id, err == nil
+}
+
+func notifiedUsers(found []db.Notification) []int64 {
+	var out []int64
+	for _, one := range found {
+		meta, err := decodeMeta(one.Meta)
+		fields, ok := meta.(map[string]any)
+		if err != nil || !ok {
+			continue
+		}
+		for key, value := range fields {
+			if id, ok := notifiedUser(value, key); ok {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 func kindsWhere(keep func(string) bool) []string {

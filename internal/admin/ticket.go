@@ -21,7 +21,7 @@ const (
 	inviteSlug     = "invite-links"
 )
 
-var ticketStatuses = []string{db.TicketPending, db.TicketApproved, db.TicketRejected, db.TicketClosed}
+var ticketStatuses = []string{db.TicketPending, db.TicketApproved, db.TicketRejected, db.TicketClosed, db.OwnWithdrawn}
 
 func init() {
 	register(screen{slug: ticketSlug, label: "admin.tickets", need: perms.ViewUserTickets, serve: (*Handler).tickets})

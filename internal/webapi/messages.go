@@ -347,6 +347,9 @@ func (h *Messages) mayMessage(ctx context.Context, loc *i18n.Localizer, sender, 
 	if sender.ID == recipient.ID {
 		return deny(http.StatusForbidden, loc.T("api-cannot-message-self"))
 	}
+	if recipient.Deleted() {
+		return deny(http.StatusForbidden, loc.T("api-recipient-deleted"))
+	}
 	if !recipient.IsActive {
 		return deny(http.StatusForbidden, loc.T("api-recipient-inactive"))
 	}
