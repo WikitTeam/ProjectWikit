@@ -91,6 +91,7 @@
   "articles.editor.error-dismiss": "Close",
   "articles.editor.error-label": "Error:",
   "articles.editor.field-label": "{label}:",
+  "articles.editor.form-title-label": "Title",
   "articles.editor.loading": "Loading, please wait...",
   "articles.editor.merged": "Merged with the changes by {users}.",
   "articles.editor.names-separator": ", ",

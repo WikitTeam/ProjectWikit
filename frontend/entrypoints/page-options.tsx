@@ -49,6 +49,7 @@ interface Props {
   isWatching?: boolean
   favourites?: number
   isFavourited?: boolean
+  isForm?: boolean
   editForbiddenHint?: string
   requiredTags?: string[][]
   preferences?: { [key: string]: any }
@@ -102,6 +103,7 @@ const PageOptions: React.FC<Props> = ({
   ratingMode,
   favourites,
   isFavourited,
+  isForm,
   editForbiddenHint,
   requiredTags,
   pathParams,
@@ -475,10 +477,12 @@ const PageOptions: React.FC<Props> = ({
             {t('page-options.rate')} ({renderRating()})
           </a>
         )}
-        <a id="favourite-button" className="btn btn-default" href="#" onClick={onFavourite}>
-          {t('page-options.favourite')} ({favouriteCount})
-        </a>
-        {tagable && (
+        {!isForm && (
+          <a id="favourite-button" className="btn btn-default" href="#" onClick={onFavourite}>
+            {t('page-options.favourite')} ({favouriteCount})
+          </a>
+        )}
+        {tagable && !isForm && (
           <a id="tags-button" className="btn btn-default" href="#" onClick={onTags}>
             {t('page-options.tags')}
           </a>
@@ -491,9 +495,11 @@ const PageOptions: React.FC<Props> = ({
         <a id="history-button" className="btn btn-default" href="#" onClick={onHistory}>
           {t('page-options.history')}
         </a>
-        <a id="files-button" className="btn btn-default" href="#" onClick={onFiles}>
-          {t('page-options.files')}
-        </a>
+        {!isForm && (
+          <a id="files-button" className="btn btn-default" href="#" onClick={onFiles}>
+            {t('page-options.files')}
+          </a>
+        )}
         <a id="more-options-button" className="btn btn-default" href="#" onClick={toggleExtOptions}>
           {extOptions ? '-' : '+'} {t('page-options.more')}
         </a>
@@ -506,15 +512,17 @@ const PageOptions: React.FC<Props> = ({
           <a id="view-source-button" className="btn btn-default" href="#" onClick={onSource}>
             {t('page-options.source')}
           </a>
-          <a id="view-authorship-button" className="btn btn-default" href="#" onClick={onAuthorship}>
-            {t('page-options.authorship')}
-          </a>
-          {editable && (
+          {!isForm && (
+            <a id="view-authorship-button" className="btn btn-default" href="#" onClick={onAuthorship}>
+              {t('page-options.authorship')}
+            </a>
+          )}
+          {editable && !isForm && (
             <a id="parent-page-button" className="btn btn-default" href="#" onClick={onParent}>
               {t('page-options.parent')}
             </a>
           )}
-          {canCreateHere && (
+          {canCreateHere && !isForm && (
             <a id="child-page-button" className="btn btn-default" href="#" onClick={onChild}>
               {t('page-options.new-child')}
             </a>
@@ -524,7 +532,7 @@ const PageOptions: React.FC<Props> = ({
               {t('page-options.lock')}
             </a>
           )}
-          {canRename && (
+          {canRename && !isForm && (
             <a id="rename-move-button" className="btn btn-default" href="#" onClick={onRename}>
               {t('page-options.rename')}
             </a>

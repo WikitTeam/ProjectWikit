@@ -208,7 +208,9 @@ const ArticleEditor: React.FC<Props> = ({
   const [saved, setSaved] = useState(false)
   const [fullscreenEditor, setFullScreenEditor] = useState(false)
   const [formFields, setFormFields] = useState<ArticleFormField[]>()
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [formValues, setFormValues] = useState<Record<string, string>>({})
+  const [formChecked, setFormChecked] = useState(false)
   const [previewOriginalTitle, setPreviewOriginalTitle] = useState<string>()
   const [previewOriginalTitleDisplay, setPreviewOriginalTitleDisplay] = useState<string>()
   const [previewOriginalBody, setPreviewOriginalBody] = useState<string>()
@@ -262,6 +264,7 @@ const ArticleEditor: React.FC<Props> = ({
         }
       })
       .catch(() => {})
+      .finally(() => setFormChecked(true))
 
     if (!isNew) {
       setLoading(true)
@@ -403,6 +406,16 @@ const ArticleEditor: React.FC<Props> = ({
     )
   }, [source, conflict])
 
+  useEffect(() => {
+    const bodyEl = getElement(previewBodyElement)
+    if (!formFields || !bodyEl) return
+    const display = bodyEl.style.display
+    bodyEl.style.display = 'none'
+    return () => {
+      bodyEl.style.display = display
+    }
+  }, [formFields])
+
   const revealOffset = (offset: number) => {
     const editor = editorRef.current
     if (useAdvancedEditor && editor) editor.revealLineInCenter(editor.getModel().getPositionAt(offset).lineNumber)
@@ -414,6 +427,7 @@ const ArticleEditor: React.FC<Props> = ({
     setSaving(true)
     setError('')
     setSavingSuccess(false)
+    setFormErrors({})
 
     let built: string
     try {
@@ -421,6 +435,10 @@ const ArticleEditor: React.FC<Props> = ({
     } catch (e) {
       setSaving(false)
       setFatalError(false)
+      if (formFields && e.fields) {
+        setFormErrors(e.fields)
+        return
+      }
       setError(e.error || t('common.server-unreachable'))
       return
     }
@@ -603,6 +621,17 @@ const ArticleEditor: React.FC<Props> = ({
   const onFormChange = useConstCallback((name: string, value: string) => {
     changed.current = true
     setFormValues(prev => ({ ...prev, [name]: value }))
+    setFormErrors(prev => {
+      if (!(name in prev)) return prev
+      const next = { ...prev }
+      delete next[name]
+      return next
+    })
+  })
+
+  const onFormTitleChange = useConstCallback((value: string) => {
+    changed.current = true
+    setTitle(value)
   })
 
   const onCloseError = useConstCallback(() => {
@@ -636,7 +665,8 @@ const ArticleEditor: React.FC<Props> = ({
           </p>
         </WikidotModal>
       )}
-      {isNew ? <h1>{t('articles.editor.title-new')}</h1> : <h1>{t('articles.editor.title-edit')}</h1>}
+      {!formChecked && <Loader className="loader" />}
+      {formChecked && !formFields && <h1>{isNew ? t('articles.editor.title-new') : t('articles.editor.title-edit')}</h1>}
       {askToEnter && (
         <WikidotModal
           buttons={[
@@ -659,25 +689,27 @@ const ArticleEditor: React.FC<Props> = ({
           <EditorsNotice editors={otherEditors} />
         </div>
       )}
-      <form id="edit-page-form" onSubmit={onSubmit}>
-        <table className="form" style={{ margin: '0.5em auto 1em 0' }}>
+      <form id="edit-page-form" className={formFields ? 'data-form' : undefined} onSubmit={onSubmit} hidden={!formChecked}>
+        <table className="form" style={{ margin: '0.5em auto 1em 0' }} hidden={!!formFields && shownFields.length === 0}>
           <tbody>
-            <tr>
-              <td>{t('articles.editor.page-title-label')}</td>
-              <td>
-                <input
-                  id="edit-page-title"
-                  value={title}
-                  onChange={onInputChange}
-                  name="title"
-                  type="text"
-                  size={35}
-                  maxLength={128}
-                  style={{ fontWeight: 'bold', fontSize: '130%' }}
-                  disabled={loading || saving}
-                />
-              </td>
-            </tr>
+            {!formFields && (
+              <tr>
+                <td>{t('articles.editor.page-title-label')}</td>
+                <td>
+                  <input
+                    id="edit-page-title"
+                    value={title}
+                    onChange={onInputChange}
+                    name="title"
+                    type="text"
+                    size={35}
+                    maxLength={128}
+                    style={{ fontWeight: 'bold', fontSize: '130%' }}
+                    disabled={loading || saving}
+                  />
+                </td>
+              </tr>
+            )}
             {shownFields.map(field => (
               <tr key={field.key} className="w-page-field">
                 <td>{t('articles.editor.field-label', { label: field.label })}</td>
@@ -732,7 +764,17 @@ const ArticleEditor: React.FC<Props> = ({
         {conflict && <EditConflict conflict={conflict} source={source} disabled={saving} target={toolbarTarget} reveal={revealOffset} />}
         {!formFields && <EditorToolbar target={toolbarTarget} disabled={loading || saving} />}
         <div className={`editor-area ${loading ? 'loading' : ''}`}>
-          {formFields && <ArticleFormFields fields={formFields} values={formValues} disabled={loading || saving} onChange={onFormChange} />}
+          {formFields && (
+            <ArticleFormFields
+              fields={formFields}
+              values={formValues}
+              errors={formErrors}
+              title={title}
+              disabled={loading || saving}
+              onChange={onFormChange}
+              onTitleChange={onFormTitleChange}
+            />
+          )}
           {!formFields && !useAdvancedEditor && (
             <textarea
               id="edit-page-textarea"
@@ -784,15 +826,17 @@ const ArticleEditor: React.FC<Props> = ({
             onClick={onCancel}
             disabled={loading || saving}
           />
-          <input
-            id="edit-preview-button"
-            className="btn btn-primary"
-            type="button"
-            name="preview"
-            value={t('articles.editor.preview')}
-            onClick={onPreview}
-            disabled={loading || saving}
-          />
+          {!formFields && (
+            <input
+              id="edit-preview-button"
+              className="btn btn-primary"
+              type="button"
+              name="preview"
+              value={t('articles.editor.preview')}
+              onClick={onPreview}
+              disabled={loading || saving}
+            />
+          )}
           <input
             id="edit-save-button"
             className="btn btn-primary"

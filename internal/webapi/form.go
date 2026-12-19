@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/form"
@@ -29,8 +28,13 @@ type formField struct {
 	Value     string       `json:"value"`
 	Options   []formOption `json:"options"`
 	Height    int          `json:"height"`
+	Width     int          `json:"width"`
 	MinLength int          `json:"minLength"`
 	MaxLength int          `json:"maxLength"`
+	Join      bool         `json:"join"`
+	Before    string       `json:"before"`
+	After     string       `json:"after"`
+	Required  bool         `json:"required"`
 }
 
 type formAnswer struct {
@@ -79,7 +83,8 @@ func (h *Articles) formFields(r *http.Request, _ *i18n.Localizer, name string) (
 		out := formField{
 			Name: field.Name, Type: field.Type, Label: field.Label, Hint: field.Hint,
 			Default: field.Default, Value: field.Value, Options: []formOption{},
-			Height: field.Height, MinLength: field.MinLength, MaxLength: field.MaxLength,
+			Height: field.Height, Width: field.Width, MinLength: field.MinLength, MaxLength: field.MaxLength,
+			Join: field.Join, Before: field.Before, After: field.After, Required: field.Required,
 		}
 		for _, option := range field.Options {
 			out.Options = append(out.Options, formOption{Key: option.Key, Label: option.Label})
@@ -124,23 +129,41 @@ func (h *Articles) formSource(r *http.Request, loc *i18n.Localizer, name string)
 	if def == nil {
 		return field("error", loc.T("api-bad-request")), http.StatusBadRequest, nil
 	}
+	problems := map[string]string{}
 	for _, f := range def.Fields {
-		if f.Type != form.TypeText && f.Type != form.TypeWiki {
-			continue
-		}
-		label := f.Label
-		if label == "" {
-			label = f.Name
-		}
-		count := utf8.RuneCountInString(strings.TrimSpace(input.Values[f.Name]))
-		if f.MinLength > 0 && count < f.MinLength {
-			return field("error", loc.T("form-field-too-short", "label", label, "count", f.MinLength)), http.StatusBadRequest, nil
-		}
-		if f.MaxLength > 0 && count > f.MaxLength {
-			return field("error", loc.T("form-field-too-long", "label", label, "count", f.MaxLength)), http.StatusBadRequest, nil
+		if problem, ok := f.Check(input.Values[f.Name]); !ok {
+			problems[f.Name] = problemText(loc, f, problem)
 		}
 	}
+	if len(problems) > 0 {
+		out, err := json.Marshal(struct {
+			Error  string            `json:"error"`
+			Fields map[string]string `json:"fields"`
+		}{loc.T("form-has-errors"), problems})
+		return string(out), http.StatusBadRequest, err
+	}
 	return field("source", def.Serialize(input.Values)), http.StatusOK, nil
+}
+
+func problemText(loc *i18n.Localizer, f form.Field, p form.Problem) string {
+	label := f.Label
+	if label == "" {
+		label = f.Name
+	}
+	switch p.Kind {
+	case form.ProblemRequired:
+		return loc.T("form-field-required")
+	case form.ProblemShort:
+		return loc.T("form-field-too-short", "label", label, "count", p.Count)
+	case form.ProblemLong:
+		return loc.T("form-field-too-long", "label", label, "count", p.Count)
+	case form.ProblemURL:
+		return loc.T("form-field-bad-url")
+	}
+	if f.MatchError != "" {
+		return f.MatchError
+	}
+	return loc.T("form-field-no-match")
 }
 
 func marshalAnswer(answer formAnswer) (string, int, error) {

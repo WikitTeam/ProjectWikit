@@ -22,6 +22,8 @@ const (
 	TypeStatic   = "static"
 	TypeHidden   = "hidden"
 	TypePassword = "password"
+	TypeURL      = "url"
+	TypeDate     = "date"
 )
 
 type Option struct {
@@ -38,8 +40,17 @@ type Field struct {
 	Value     string
 	Options   []Option
 	Height    int
+	Width     int
 	MinLength int
 	MaxLength int
+
+	Join          bool
+	Before        string
+	After         string
+	Match         string
+	MatchError    string
+	Required      bool
+	DefaultSchema string
 }
 
 type Definition struct {
@@ -66,8 +77,34 @@ func Parse(source string) (*Definition, bool, error) {
 	return def, true, nil
 }
 
+var (
+	dashValue   = regexp.MustCompile(`^(\s*[^\s:#][^:#]*:[ \t]+)(- .*)$`)
+	blockScalar = regexp.MustCompile(`:[ \t]+[|>][-+0-9]*[ \t]*$`)
+)
+
+func quoteDashValues(body string) string {
+	lines := strings.Split(body, "\n")
+	block := -1
+	for i, line := range lines {
+		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+		if block >= 0 {
+			if strings.TrimSpace(line) == "" || indent > block {
+				continue
+			}
+			block = -1
+		}
+		if m := dashValue.FindStringSubmatch(line); m != nil {
+			quoted, _ := json.Marshal(strings.TrimRight(m[2], " \t\r"))
+			lines[i] = m[1] + string(quoted)
+		} else if blockScalar.MatchString(line) {
+			block = indent
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func parseDefinition(body string) (*Definition, error) {
-	body = strings.ReplaceAll(body, "\u00a0", " ")
+	body = quoteDashValues(strings.ReplaceAll(body, "\u00a0", " "))
 	var root yaml.Node
 	if err := yaml.Unmarshal([]byte(body), &root); err != nil {
 		return nil, fmt.Errorf("parse form definition: %w", err)
@@ -115,6 +152,22 @@ func readField(field *Field, body *yaml.Node) {
 			field.MinLength, _ = strconv.Atoi(strings.TrimSpace(value.Value))
 		case "maxlength":
 			field.MaxLength, _ = strconv.Atoi(strings.TrimSpace(value.Value))
+		case "width":
+			field.Width, _ = strconv.Atoi(strings.TrimSpace(value.Value))
+		case "join":
+			field.Join = Checked(value.Value)
+		case "before":
+			field.Before = value.Value
+		case "after":
+			field.After = value.Value
+		case "match":
+			field.Match = value.Value
+		case "match-error":
+			field.MatchError = value.Value
+		case "required":
+			field.Required = Checked(value.Value)
+		case "default-schema":
+			field.DefaultSchema = strings.TrimSpace(value.Value)
 		}
 	}
 }
@@ -234,6 +287,10 @@ func (d *Definition) Data(values map[string]string, name string) (string, bool) 
 			return "1", true
 		}
 		return "0", true
+	case TypeURL:
+		if linkable(raw) {
+			return "[" + raw + " " + raw + "]", true
+		}
 	}
 	return EscapeMarkup(raw), true
 }
@@ -288,6 +345,10 @@ func (d *Definition) Serialize(values map[string]string) string {
 			value, ok = "0", true
 			if Checked(values[field.Name]) {
 				value = "1"
+			}
+		case TypeURL:
+			if ok {
+				value = field.WithSchema(value)
 			}
 		}
 		if !ok {

@@ -91,6 +91,7 @@
   "articles.editor.error-dismiss": "关闭",
   "articles.editor.error-label": "错误:",
   "articles.editor.field-label": "{label}:",
+  "articles.editor.form-title-label": "标题",
   "articles.editor.loading": "加载中，请稍候...",
   "articles.editor.merged": "已与 {users} 的修改合并。",
   "articles.editor.names-separator": "、",

@@ -188,6 +188,29 @@ func (h *Handler) articleBody(req *request, canonical string) (body, error) {
 	return out, nil
 }
 
+func (h *Handler) categoryHasForm(req *request, category string) (bool, error) {
+	_, name := wikidot.Split(req.name)
+	if name == templateName {
+		return false, nil
+	}
+	found, err := h.deps.DB.ArticleByName(req.ctx, req.site.ID, category+":"+templateName)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	source, err := h.deps.DB.LatestSource(req.ctx, found.ID)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	def, ok, err := form.Parse(source)
+	return err == nil && ok && len(def.Fields) > 0, nil
+}
+
 func (h *Handler) formProblem(req *request) (string, error) {
 	source, err := h.deps.DB.LatestSource(req.ctx, req.article.ID)
 	if errors.Is(err, db.ErrNotFound) {
@@ -229,7 +252,13 @@ func (h *Handler) source(req *request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return page.TemplateLayout(source), nil
+	layout := page.TemplateLayout(source)
+	if strings.TrimSpace(form.Strip(layout)) == "" {
+		if def, ok, err := form.Parse(source); err == nil && ok && len(def.Fields) > 0 {
+			return def.DefaultLayout(), nil
+		}
+	}
+	return layout, nil
 }
 
 func (h *Handler) missingBody(req *request) (body, error) {
@@ -259,9 +288,8 @@ func (h *Handler) missingBody(req *request) (body, error) {
 		return *written, nil
 	}
 
-	// The name is left out because the view never puts it in this template's
-	// context, so the message it renders has an empty slot where it goes.
 	html, err := h.shell(req.loc).NotFound(shell.NotFound{
+		PageID:      req.name,
 		AllowCreate: allow,
 		Options:     options,
 	})
@@ -696,6 +724,9 @@ func (h *Handler) options(req *request) (string, error) {
 		return "", err
 	}
 	options.CanCreateTags = db.CreatingTagsAllowed(siteTags, categoryTags)
+	if options.IsForm, err = h.categoryHasForm(req, category); err != nil {
+		return "", err
+	}
 
 	if !req.perms.Has(perms.EditArticles) || !req.perms.Has(perms.CreateArticles) {
 		options.EditForbiddenHint, err = h.editForbiddenHint(req)

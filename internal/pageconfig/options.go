@@ -24,6 +24,7 @@ type Options struct {
 	CommentThreadID int64
 	CommentSlug     string
 	CanCreateTags   bool
+	IsForm          bool
 	IsWatching      bool
 	Favourites      int
 	IsFavourited    bool
@@ -83,6 +84,9 @@ func (o Options) JSON() (string, error) {
 		{Key: "isWatching", Value: o.IsWatching},
 		{Key: "favourites", Value: o.Favourites},
 		{Key: "isFavourited", Value: o.IsFavourited},
+	}
+	if o.IsForm {
+		out = append(out, wikijson.Field{Key: "isForm", Value: true})
 	}
 	if o.EditForbiddenHint != "" {
 		out = append(out, wikijson.Field{Key: "editForbiddenHint", Value: o.EditForbiddenHint})

@@ -92,8 +92,13 @@ export interface ArticleFormField {
   value: string
   options: Array<{ key: string; label: string }>
   height: number
+  width: number
   minLength: number
   maxLength: number
+  join: boolean
+  before: string
+  after: string
+  required: boolean
 }
 
 export interface ArticleForm {
