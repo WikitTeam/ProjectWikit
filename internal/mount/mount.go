@@ -3,6 +3,7 @@
 package mount
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -36,6 +37,7 @@ type Config struct {
 	Upstream    string
 	StripPrefix bool
 	Secret      string
+	Frame       func(r *http.Request, side string) (string, error)
 }
 
 type identity struct {
@@ -77,6 +79,9 @@ func New(c Config, log *slog.Logger) (http.Handler, error) {
 					pr.Out.Header.Del(name)
 				}
 			}
+			if c.Frame != nil && isDocument(in) {
+				pr.Out.Header.Del("Accept-Encoding")
+			}
 			dropCookies(pr.Out)
 			if value := sign(c.Secret, in); value != "" {
 				pr.Out.Header.Set(UserHeader, value)
@@ -87,7 +92,15 @@ func New(c Config, log *slog.Logger) (http.Handler, error) {
 			http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		},
 	}
-	return proxy, nil
+	if c.Frame == nil {
+		return proxy, nil
+	}
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		return frameResponse(resp, c.Frame, log)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), incomingKey{}, r)))
+	}), nil
 }
 
 // The session and token cookies stay with pwikit. Handing them on would let the

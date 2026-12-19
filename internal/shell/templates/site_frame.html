@@ -16,12 +16,14 @@
                         <div id="header-extra-div-2"></div>
                         <div id="header-extra-div-3"></div>
                     </div>{{end}}
+<style>:host { display: block; position: relative; z-index: 1000; }</style>
 <link rel="stylesheet" type="text/css" href="{{esc (.Asset "fontawesome/css/all.css")}}">
 {{if not .NoBaseStyle}}<link rel="stylesheet" type="text/css" href="{{esc (.Asset "wikidot-base.css")}}">{{end}}
 <link rel="stylesheet" type="text/css" href="{{esc (.Asset "app.css")}}">
 {{if .ThemeURL}}<link rel="stylesheet" type="text/css" href="{{esc .ThemeURL}}">{{end}}
 {{range .ComputedStyles}}<style class="computed-style">{{.}}</style>
-{{end}}<div id="skrollr-body">
+{{end}}<style>:host #header { z-index: 30; } :host #side-bar[data-pwikit-target], :host #side-bar[data-pwikit-leaving] { z-index: 40; }</style>
+{{if .Shadow}}<div id="html-body" data-lang="{{esc .Lang}}">{{end}}<div id="skrollr-body">
     <div id="container-wrap-wrap">
         <div id="container-wrap">
             <div id="container">
@@ -35,4 +37,4 @@
             </div>
         </div>
     </div>
-</div>
+</div>{{if .Shadow}}</div>{{end}}

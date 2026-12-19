@@ -494,7 +494,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		if err != nil {
 			return err
 		}
-		proxy, err := mount.New(mount.Config{Path: m.Path, Upstream: m.Upstream, StripPrefix: m.StripPrefix, Secret: secret}, log)
+		proxy, err := mount.New(mount.Config{Path: m.Path, Upstream: m.Upstream, StripPrefix: m.StripPrefix, Secret: secret, Frame: stack.frameShadow}, log)
 		if err != nil {
 			return err
 		}

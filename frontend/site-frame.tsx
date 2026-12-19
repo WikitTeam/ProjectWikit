@@ -1,17 +1,32 @@
 import * as React from 'react'
+import { StyleSheetManager } from 'styled-components'
 import { makeRefForm } from './articles/ref-form'
 import { makeTopBar } from './articles/top-bar'
+import Chatroom from './chat/chatroom'
 import PageLoginStatus from './entrypoints/page-login-status'
 import { setLanguage } from './util/i18n'
 import { renderTo } from './util/react-render-into'
 
 const FRAME_PATH = '/-/site-frame'
 
-const HOST_STYLE = ':host { display: block; position: relative; z-index: 1000; }'
-
-const HEADER_STYLE = ':host #header { z-index: 30; }'
-
 const TARGET_ATTR = 'data-pwikit-target'
+
+const LEAVING_ATTR = 'data-pwikit-leaving'
+
+function longestTransition(node: Element): number {
+  const style = getComputedStyle(node)
+  const seconds = (list: string) => list.split(',').map(part => parseFloat(part) || 0)
+  const durations = seconds(style.transitionDuration)
+  const delays = seconds(style.transitionDelay)
+  return Math.max(0, ...durations.map((d, i) => d + (delays[i % delays.length] ?? 0))) * 1000
+}
+
+function leave(node: Element) {
+  const wait = longestTransition(node)
+  if (!wait) return
+  node.setAttribute(LEAVING_ATTR, '')
+  window.setTimeout(() => node.removeAttribute(LEAVING_ATTR), wait + 50)
+}
 
 function isStyle(node: Node): boolean {
   return node instanceof HTMLStyleElement || (node instanceof HTMLLinkElement && node.rel === 'stylesheet')
@@ -130,25 +145,32 @@ async function fill(root: ShadowRoot, side: string | null) {
   const template = document.createElement('template')
   template.innerHTML = await response.text()
 
-  const host = document.createElement('style')
-  host.textContent = HOST_STYLE
   const body = document.createElement('body')
   body.id = 'html-body'
-  const sheets: Node[] = [host]
+  const sheets: Node[] = []
   for (const node of Array.from(template.content.childNodes)) {
     if (isStyle(node)) sheets.push(node)
     else body.appendChild(node)
   }
-  const header = document.createElement('style')
-  header.textContent = HEADER_STYLE
-  sheets.push(header)
   const ready = sheets.filter((node): node is HTMLLinkElement => node instanceof HTMLLinkElement).map(loaded)
   const after: Node[] = body.querySelector('slot') ? [] : [document.createElement('slot')]
   root.prepend(...sheets)
   await Promise.all(ready)
   Array.from(root.children).forEach(child => child instanceof HTMLSlotElement && child.remove())
   root.append(body, ...after)
+  await finish(root)
+}
 
+async function adopt(root: ShadowRoot, holder: HTMLElement) {
+  setLanguage(holder.dataset.lang || document.documentElement.lang)
+  const body = document.createElement('body')
+  body.id = 'html-body'
+  body.append(...Array.from(holder.childNodes))
+  holder.replaceWith(body)
+  await finish(root)
+}
+
+async function finish(root: ShadowRoot) {
   if (!document.getElementById('w-modals')) {
     const modals = document.createElement('div')
     modals.id = 'w-modals'
@@ -161,6 +183,14 @@ async function fill(root: ShadowRoot, side: string | null) {
   if (status?.dataset.config) {
     renderTo(status, <PageLoginStatus {...JSON.parse(status.dataset.config)} />)
   }
+  root.querySelectorAll<HTMLElement>('.w-chatroom').forEach(node => {
+    renderTo(
+      node,
+      <StyleSheetManager target={root}>
+        <Chatroom roomId={Number(node.dataset.roomId)} page={node.dataset.page || ''} />
+      </StyleSheetManager>,
+    )
+  })
 
   const found = await frameRules(root)
   shareFonts(found)
@@ -177,7 +207,10 @@ function followTarget(root: ShadowRoot, found: FoundRule[]) {
   root.appendChild(style)
 
   const mark = (id: string) => {
-    root.querySelectorAll(`[${TARGET_ATTR}]`).forEach(node => node.removeAttribute(TARGET_ATTR))
+    root.querySelectorAll(`[${TARGET_ATTR}]`).forEach(node => {
+      node.removeAttribute(TARGET_ATTR)
+      if (node.id !== id) leave(node)
+    })
     if (id) root.getElementById(id)?.setAttribute(TARGET_ATTR, '')
   }
   window.addEventListener('hashchange', () => mark(decodeURIComponent(location.hash.slice(1))))
@@ -194,8 +227,17 @@ function followTarget(root: ShadowRoot, found: FoundRule[]) {
   mark(decodeURIComponent(location.hash.slice(1)))
 }
 
+const started = new WeakSet<Element>()
+
 class SiteFrame extends HTMLElement {
   connectedCallback() {
+    if (started.has(this)) return
+    started.add(this)
+    const holder = this.shadowRoot?.querySelector<HTMLElement>('div#html-body')
+    if (holder) {
+      adopt(this.shadowRoot!, holder).catch(e => console.error('Failed to load the site frame', e))
+      return
+    }
     if (this.shadowRoot) return
     const root = this.attachShadow({ mode: 'open' })
     root.appendChild(document.createElement('slot'))

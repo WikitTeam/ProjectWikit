@@ -26,7 +26,7 @@ func (h *Handler) SiteFrame() http.Handler {
 			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 			return
 		}
-		body, err := h.siteFrame(r)
+		body, err := h.siteFrame(r, r.URL.Query().Get("side"), false)
 		if err != nil {
 			h.log().Error("render site frame", "err", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -48,7 +48,11 @@ func sideName(raw string) (string, bool) {
 	return name, category == sideCategory && rest != ""
 }
 
-func (h *Handler) siteFrame(r *http.Request) (string, error) {
+func (h *Handler) FrameShadow(r *http.Request, side string) (string, error) {
+	return h.siteFrame(r, side, true)
+}
+
+func (h *Handler) siteFrame(r *http.Request, side string, shadow bool) (string, error) {
 	ctx := r.Context()
 	found := site.FromContext(ctx)
 	if found == nil {
@@ -67,7 +71,8 @@ func (h *Handler) siteFrame(r *http.Request) (string, error) {
 		return "", err
 	}
 	data := shell.Data{SiteName: found.Title, SiteHeadline: found.Headline, NavTop: navTop}
-	if side, ok := sideName(r.URL.Query().Get("side")); ok {
+	data.Shadow, data.Lang = shadow, req.loc.Lang()
+	if side, ok := sideName(side); ok {
 		html, sideStyles, err := h.nav(req, side)
 		if err != nil {
 			return "", err

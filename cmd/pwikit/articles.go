@@ -80,6 +80,7 @@ type pageStack struct {
 	systemMissing http.Handler
 	unresolved    http.Handler
 	resolve       func(http.Handler) http.Handler
+	frameShadow   func(*http.Request, string) (string, error)
 	inbox         *inbox.Hub
 	rooms         *inbox.Hub
 	close         func()
@@ -131,6 +132,7 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		articles:      pages,
 		siteFrame:     pages.SiteFrame(),
 		code:          localitem.NewCode(items),
+		frameShadow:   pages.FrameShadow,
 		html:          localitem.NewHTML(items),
 		theme:         localitem.NewTheme(items),
 		moduleAPI:     webapi.New(api, next),

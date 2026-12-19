@@ -78,6 +78,8 @@ type Data struct {
 	NavTop  string
 	NavSide string
 	Framed  bool
+	Shadow  bool
+	Lang    string
 
 	Title         string
 	Content       string
