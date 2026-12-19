@@ -12,7 +12,7 @@ use ftml::render::html::HtmlRender;
 use ftml::render::text::TextRender;
 use ftml::render::Render;
 use ftml::settings::{WikitextMode, WikitextSettings};
-use ftml::{include, parse, preprocess, tokenize};
+use ftml::{expand_head_conditionals, include, parse, preprocess, tokenize};
 use serde_json::{json, Map, Value};
 
 fn write_msg<W: Write>(w: &mut W, v: &Value) -> io::Result<()> {
@@ -318,6 +318,9 @@ fn drive<R: Render>(
     }
 
     let mut text = included_text.clone();
+    if !settings.no_conditionals {
+        expand_head_conditionals(&mut text, bridge.as_ref());
+    }
     let tokens = tokenize(&mut text);
     let (tree, _warnings) = parse(&tokens, info, bridge.clone(), &settings).into();
     let output = renderer.render(&tree, info, bridge, &settings);
