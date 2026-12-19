@@ -526,6 +526,31 @@ func (m moduleData) ChatRoomByName(name string) (*db.ChatRoom, error) {
 	return m.repo.db.ChatRoomByName(m.repo.ctx, m.repo.siteID(), name)
 }
 
+func (m moduleData) SavePoll(p *db.Poll) error {
+	p.SiteID = m.repo.siteID()
+	return m.repo.db.SavePoll(m.repo.ctx, p, time.Now().UTC())
+}
+
+func (m moduleData) PollByName(articleID int64, name string) (*db.Poll, error) {
+	return m.repo.db.PollByName(m.repo.ctx, articleID, name)
+}
+
+func (m moduleData) PollCounts(pollID int64) ([]db.PollCount, int, error) {
+	return m.repo.db.PollCounts(m.repo.ctx, pollID)
+}
+
+func (m moduleData) PollChoices(pollID, userID int64) ([]string, error) {
+	return m.repo.db.PollChoices(m.repo.ctx, pollID, userID)
+}
+
+func (m moduleData) PollVoters(pollID int64) ([]db.PollVoter, error) {
+	return m.repo.db.PollVoters(m.repo.ctx, pollID)
+}
+
+func (m moduleData) SetPollChoices(pollID, userID int64, choices []string) error {
+	return m.repo.db.SetPollChoices(m.repo.ctx, pollID, userID, choices, time.Now().UTC())
+}
+
 func (m moduleData) WithoutMutes(threadID *int64, actorID *int64, readers []int64) ([]int64, error) {
 	return m.repo.db.WithoutMuted(m.repo.ctx, readers, nil, threadID, actorID)
 }

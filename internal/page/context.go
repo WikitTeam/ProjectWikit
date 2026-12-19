@@ -31,6 +31,8 @@ type Context struct {
 
 	Draft bool
 
+	Preview bool
+
 	AddCSS         string
 	ComputedStyles []string
 	DropTheme      ThemeDrop
@@ -73,6 +75,7 @@ func (c *Context) CloneWith(article, sourceArticle *db.Article, pathParams PathP
 	clone.CSRF = c.CSRF
 	clone.OnlyModules = c.OnlyModules
 	clone.Draft = c.Draft
+	clone.Preview = c.Preview
 	return clone
 }
 

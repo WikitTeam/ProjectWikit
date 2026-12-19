@@ -128,6 +128,7 @@ func (h *Preview) render(r *http.Request, loc *i18n.Localizer, current *db.Site,
 	pc := page.NewContext(found, found, params, user)
 	pc.CSRF, _ = csrf.Token(r)
 	pc.Draft = found == nil
+	pc.Preview = true
 
 	html, err := env.HTML(source, info, env.Callbacks(vars, pc), renderer.ModeArticle)
 	if err != nil {

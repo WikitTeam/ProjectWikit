@@ -155,6 +155,12 @@ type Data interface {
 
 	Subject(user *db.User) (perms.Subject, error)
 	ChatRoomByName(name string) (*db.ChatRoom, error)
+	SavePoll(p *db.Poll) error
+	PollByName(articleID int64, name string) (*db.Poll, error)
+	PollCounts(pollID int64) ([]db.PollCount, int, error)
+	PollChoices(pollID, userID int64) ([]string, error)
+	PollVoters(pollID int64) ([]db.PollVoter, error)
+	SetPollChoices(pollID, userID int64, choices []string) error
 	ForumSectionObject(s *db.ForumSection) *perms.Object
 	ForumThreadObject(t *db.ForumThread, u *db.User) (*perms.Object, error)
 	ForumPostObject(p *db.ForumThreadPost, thread *perms.Object, u *db.User) *perms.Object

@@ -77,6 +77,7 @@ const peopleQuery = scopeCTE + `,
        UNION SELECT user_id FROM pwikit_bot_site WHERE site_id = (SELECT id FROM s)
        UNION SELECT user_id FROM pwikit_vote_event WHERE article_id IN (SELECT id FROM art)
        UNION SELECT user_id FROM pwikit_membership_quiz_attempt WHERE site_id = (SELECT id FROM s)
+       UNION SELECT user_id FROM pwikit_poll_vote WHERE poll_id IN (SELECT id FROM pwikit_poll WHERE site_id = (SELECT id FROM s))
      )
 SELECT id FROM who WHERE id IS NOT NULL`
 
@@ -145,6 +146,8 @@ var rules = map[string]rule{
 	"pwikit_plugin_site":             {owned, `site_id = (SELECT id FROM s)`, ""},
 	"pwikit_plugin_kv":               {owned, `site_id = (SELECT id FROM s)`, ""},
 	"pwikit_site_upload_limit":       {owned, `site_id = (SELECT id FROM s)`, ""},
+	"pwikit_poll":                    {owned, `site_id = (SELECT id FROM s)`, ""},
+	"pwikit_poll_vote":               {owned, `poll_id IN (SELECT id FROM pwikit_poll WHERE site_id = (SELECT id FROM s))`, ""},
 
 	// A subscription can hang off an article or off a forum thread, and the
 	// thread need not belong to an article.

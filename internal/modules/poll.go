@@ -1,0 +1,326 @@
+package modules
+
+import (
+	"encoding/json"
+	"errors"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/WikitTeam/ProjectWikit/internal/db"
+	"github.com/WikitTeam/ProjectWikit/internal/escape"
+	"github.com/WikitTeam/ProjectWikit/internal/module"
+	"github.com/WikitTeam/ProjectWikit/internal/perms"
+	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
+)
+
+func init() {
+	module.Register("poll", renderPoll)
+	module.RegisterAPI("poll", "get", pollGet)
+	module.RegisterWriteAPI("poll", "vote", pollVote)
+}
+
+const (
+	pollMaxOptions  = 50
+	pollMaxOption   = 200
+	pollResultsVote = "voted"
+	pollResultsAll  = "always"
+	pollResultsEnd  = "closed"
+)
+
+var pollName = regexp.MustCompile(`^[\p{L}\p{N}_-]{1,64}$`)
+
+type pollSource struct {
+	question string
+	options  []string
+}
+
+func parsePollBody(body string) pollSource {
+	var out pollSource
+	var question []string
+	for _, line := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if option, ok := strings.CutPrefix(trimmed, "* "); ok {
+			out.options = append(out.options, strings.TrimSpace(option))
+			continue
+		}
+		if len(out.options) == 0 {
+			question = append(question, line)
+		}
+	}
+	out.question = strings.TrimSpace(strings.Join(question, "\n"))
+	return out
+}
+
+func parsePollClose(raw string, zone *time.Location) (*time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, true
+	}
+	if at, err := time.ParseInLocation("2006-01-02 15:04", raw, zone); err == nil {
+		return &at, true
+	}
+	if day, err := time.ParseInLocation("2006-01-02", raw, zone); err == nil {
+		end := day.AddDate(0, 0, 1).Add(-time.Second)
+		return &end, true
+	}
+	return nil, false
+}
+
+func pollDefinition(env module.Env, params map[string]string, body string) (*db.Poll, string, error) {
+	bad := func(id string, args ...any) (*db.Poll, string, error) {
+		return nil, "", &module.Error{Message: env.Text(id, args...)}
+	}
+	name := strings.TrimSpace(params["name"])
+	if !pollName.MatchString(name) {
+		return bad("poll-no-name")
+	}
+	src := parsePollBody(body)
+	if len(src.options) < 2 {
+		return bad("poll-few-options")
+	}
+	if len(src.options) > pollMaxOptions {
+		return bad("poll-many-options", "max", pollMaxOptions)
+	}
+	for i, option := range src.options {
+		if option == "" || len([]rune(option)) > pollMaxOption {
+			return bad("poll-bad-option", "max", pollMaxOption)
+		}
+		if slices.Contains(src.options[:i], option) {
+			return bad("poll-same-option", "option", option)
+		}
+	}
+	p := &db.Poll{Name: name, Question: src.question, Options: src.options, MaxChoices: 1, Results: pollResultsVote}
+	if raw := strings.TrimSpace(params["choices"]); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > len(src.options) {
+			return bad("poll-bad-params")
+		}
+		p.MaxChoices = n
+	}
+	closes, ok := parsePollClose(params["closes"], siteZone(env))
+	if !ok {
+		return bad("poll-bad-params")
+	}
+	p.ClosesAt = closes
+	switch results := strings.ToLower(strings.TrimSpace(params["results"])); results {
+	case "", pollResultsVote:
+	case pollResultsAll, pollResultsEnd:
+		p.Results = results
+	default:
+		return bad("poll-bad-params")
+	}
+	switch voters := strings.ToLower(strings.TrimSpace(params["voters"])); voters {
+	case "", "hidden":
+	case "shown":
+		p.ShowVoters = true
+	default:
+		return bad("poll-bad-params")
+	}
+	return p, src.question, nil
+}
+
+func renderPoll(env module.Env, params map[string]string, body string) (string, error) {
+	if env.Data == nil {
+		return "", &module.Error{Message: env.Text("module-failed", "name", "poll")}
+	}
+	p, question, err := pollDefinition(env, params, body)
+	if err != nil {
+		return "", err
+	}
+	saved := env.Page != nil && env.Page.Article != nil && !env.Page.Preview
+	wantVoters := p.ShowVoters
+	if saved {
+		p.ArticleID = env.Page.Article.ID
+		if err := env.Data.SavePoll(p); err != nil {
+			return "", err
+		}
+	}
+
+	questionHTML := ""
+	if question != "" && env.Render != nil {
+		if questionHTML, err = env.Render(question, env.Page); err != nil {
+			return "", err
+		}
+	}
+	options, err := json.Marshal(p.Options)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	page := ""
+	if env.Page != nil && env.Page.Article != nil {
+		page = env.Page.Article.FullName()
+	}
+	b.WriteString(`<div class="w-poll" data-name="` + escape.HTML(p.Name) + `" data-page="` + escape.HTML(page) +
+		`" data-options="` + escape.HTML(string(options)) + `"`)
+	if !saved {
+		b.WriteString(` data-preview="true"`)
+	}
+	if wantVoters && !p.ShowVoters {
+		b.WriteString(` data-voters-kept="true"`)
+	}
+	b.WriteString(`><div class="w-poll-question">` + questionHTML + `</div><ul class="w-poll-static">`)
+	for _, option := range p.Options {
+		b.WriteString(`<li>` + escape.HTML(option) + `</li>`)
+	}
+	b.WriteString(`</ul></div>`)
+	return b.String(), nil
+}
+
+func pollFor(env module.Env, params map[string]string) (*db.Poll, error) {
+	if env.Page == nil || env.Page.Article == nil {
+		return nil, &module.Error{Message: env.Text("poll-unknown")}
+	}
+	p, err := env.Data.PollByName(env.Page.Article.ID, strings.TrimSpace(params["name"]))
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, &module.Error{Message: env.Text("poll-unknown")}
+	}
+	return p, err
+}
+
+func pollClosed(p *db.Poll, now time.Time) bool {
+	return p.ClosesAt != nil && !now.Before(*p.ClosesAt)
+}
+
+func pollMayVote(env module.Env, p *db.Poll, now time.Time) (bool, string, error) {
+	if pollClosed(p, now) {
+		return false, "closed", nil
+	}
+	if env.User == nil {
+		return false, "login", nil
+	}
+	subject, err := env.Data.Subject(env.User)
+	if err != nil {
+		return false, "", err
+	}
+	if subject.Unverified {
+		return false, "unverified", nil
+	}
+	if slices.Contains(subject.Sanctions, perms.SanctionBan) || slices.Contains(subject.Sanctions, perms.SanctionMute) {
+		return false, "forbidden", nil
+	}
+	object, err := env.Data.ArticleObject(env.Page.Article, env.User)
+	if err != nil {
+		return false, "", err
+	}
+	if !perms.Resolve(subject, object).Has(perms.ViewArticles) {
+		return false, "forbidden", nil
+	}
+	return true, "", nil
+}
+
+func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
+	now := time.Now()
+	closed := pollClosed(p, now)
+	may, reason, err := pollMayVote(env, p, now)
+	if err != nil {
+		return nil, err
+	}
+	var mine []string
+	if env.User != nil {
+		if mine, err = env.Data.PollChoices(p.ID, env.User.ID); err != nil {
+			return nil, err
+		}
+	}
+	visible := p.Results == pollResultsAll || closed || (p.Results == pollResultsVote && len(mine) > 0)
+	counts, voters, err := env.Data.PollCounts(p.ID)
+	if err != nil {
+		return nil, err
+	}
+	byChoice := map[string]int{}
+	for _, c := range counts {
+		byChoice[c.Choice] = c.Votes
+	}
+	var who map[string]wikijson.Array
+	if visible && p.ShowVoters {
+		list, err := env.Data.PollVoters(p.ID)
+		if err != nil {
+			return nil, err
+		}
+		who = map[string]wikijson.Array{}
+		for i := range list {
+			user, err := env.Data.UserJSON(&list[i].User)
+			if err != nil {
+				return nil, err
+			}
+			who[list[i].Choice] = append(who[list[i].Choice], user)
+		}
+	}
+	options := make(wikijson.Array, len(p.Options))
+	for i, text := range p.Options {
+		fields := wikijson.Object{{Key: "text", Value: text}, {Key: "mine", Value: slices.Contains(mine, text)}}
+		if visible {
+			fields = append(fields, wikijson.Field{Key: "votes", Value: byChoice[text]})
+		}
+		if who != nil {
+			users := who[text]
+			if users == nil {
+				users = wikijson.Array{}
+			}
+			fields = append(fields, wikijson.Field{Key: "voters", Value: users})
+		}
+		options[i] = fields
+	}
+	var closes any
+	if p.ClosesAt != nil {
+		closes = p.ClosesAt.UnixMilli()
+	}
+	return wikijson.Object{
+		{Key: "name", Value: p.Name},
+		{Key: "options", Value: options},
+		{Key: "maxChoices", Value: p.MaxChoices},
+		{Key: "closesAt", Value: closes},
+		{Key: "closed", Value: closed},
+		{Key: "results", Value: p.Results},
+		{Key: "resultsVisible", Value: visible},
+		{Key: "voters", Value: voters},
+		{Key: "voted", Value: len(mine) > 0},
+		{Key: "canVote", Value: may},
+		{Key: "reason", Value: reason},
+	}, nil
+}
+
+func pollGet(env module.Env, params map[string]string) (wikijson.Object, error) {
+	p, err := pollFor(env, params)
+	if err != nil {
+		return nil, err
+	}
+	return pollState(env, p)
+}
+
+func pollVote(env module.Env, params map[string]string) (wikijson.Object, error) {
+	p, err := pollFor(env, params)
+	if err != nil {
+		return nil, err
+	}
+	may, reason, err := pollMayVote(env, p, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if !may {
+		if reason == "closed" {
+			return nil, &module.Error{Message: env.Text("poll-closed")}
+		}
+		return nil, &module.Error{Message: env.Text("poll-forbidden")}
+	}
+	var choices []string
+	for _, choice := range strings.Split(params["choices"], "\n") {
+		if choice == "" {
+			continue
+		}
+		if !slices.Contains(p.Options, choice) || slices.Contains(choices, choice) {
+			return nil, &module.Error{Message: env.Text("poll-bad-choice")}
+		}
+		choices = append(choices, choice)
+	}
+	if len(choices) > p.MaxChoices {
+		return nil, &module.Error{Message: env.Text("poll-many-choices", "max", p.MaxChoices)}
+	}
+	if err := env.Data.SetPollChoices(p.ID, env.User.ID, choices); err != nil {
+		return nil, err
+	}
+	return pollState(env, p)
+}

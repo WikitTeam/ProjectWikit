@@ -1,0 +1,173 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type Poll struct {
+	ID         int64
+	SiteID     int64
+	ArticleID  int64
+	Name       string
+	Question   string
+	Options    []string
+	MaxChoices int
+	ClosesAt   *time.Time
+	Results    string
+	ShowVoters bool
+}
+
+type PollCount struct {
+	Choice string
+	Votes  int
+}
+
+type PollVoter struct {
+	Choice string
+	User   User
+}
+
+var qSavePoll = register("SavePoll", `
+INSERT INTO pwikit_poll AS p (site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (article_id, name) DO UPDATE SET
+	question = EXCLUDED.question,
+	options = EXCLUDED.options,
+	max_choices = EXCLUDED.max_choices,
+	closes_at = EXCLUDED.closes_at,
+	results = EXCLUDED.results,
+	show_voters = EXCLUDED.show_voters AND (p.show_voters OR NOT EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id))
+WHERE (p.question, p.options, p.max_choices, p.closes_at, p.results, p.show_voters)
+	IS DISTINCT FROM (EXCLUDED.question, EXCLUDED.options, EXCLUDED.max_choices, EXCLUDED.closes_at, EXCLUDED.results, EXCLUDED.show_voters)
+RETURNING p.id, p.show_voters`)
+
+var qPollByName = register("PollByName", `
+SELECT id, site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters
+FROM pwikit_poll WHERE article_id = $1 AND name = $2`)
+
+func (d *DB) SavePoll(ctx context.Context, p *Poll, at time.Time) error {
+	err := d.pool.QueryRow(ctx, qSavePoll, p.SiteID, p.ArticleID, p.Name, p.Question, p.Options,
+		p.MaxChoices, p.ClosesAt, p.Results, p.ShowVoters, at).Scan(&p.ID, &p.ShowVoters)
+	if errors.Is(err, pgx.ErrNoRows) {
+		found, err := d.PollByName(ctx, p.ArticleID, p.Name)
+		if err != nil {
+			return err
+		}
+		*p = *found
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("save poll %q of article %d: %w", p.Name, p.ArticleID, err)
+	}
+	return nil
+}
+
+func (d *DB) PollByName(ctx context.Context, articleID int64, name string) (*Poll, error) {
+	var p Poll
+	err := d.pool.QueryRow(ctx, qPollByName, articleID, name).Scan(&p.ID, &p.SiteID, &p.ArticleID, &p.Name,
+		&p.Question, &p.Options, &p.MaxChoices, &p.ClosesAt, &p.Results, &p.ShowVoters)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read poll %q of article %d: %w", name, articleID, err)
+	}
+	return &p, nil
+}
+
+var qPollCounts = register("PollCounts", `
+SELECT choice, count(*)::int FROM pwikit_poll_vote WHERE poll_id = $1 GROUP BY choice`)
+
+var qPollVoterCount = register("PollVoterCount", `
+SELECT count(DISTINCT user_id)::int FROM pwikit_poll_vote WHERE poll_id = $1`)
+
+func (d *DB) PollCounts(ctx context.Context, pollID int64) ([]PollCount, int, error) {
+	rows, err := d.pool.Query(ctx, qPollCounts, pollID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count votes of poll %d: %w", pollID, err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (PollCount, error) {
+		var c PollCount
+		return c, row.Scan(&c.Choice, &c.Votes)
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("scan votes of poll %d: %w", pollID, err)
+	}
+	var voters int
+	if err := d.pool.QueryRow(ctx, qPollVoterCount, pollID).Scan(&voters); err != nil {
+		return nil, 0, fmt.Errorf("count voters of poll %d: %w", pollID, err)
+	}
+	return out, voters, nil
+}
+
+var qPollChoices = register("PollChoices", `
+SELECT choice FROM pwikit_poll_vote WHERE poll_id = $1 AND user_id = $2`)
+
+func (d *DB) PollChoices(ctx context.Context, pollID, userID int64) ([]string, error) {
+	rows, err := d.pool.Query(ctx, qPollChoices, pollID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("read choices in poll %d: %w", pollID, err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("scan choices in poll %d: %w", pollID, err)
+	}
+	return out, nil
+}
+
+var qPollVoters = register("PollVoters", `
+SELECT v.choice, `+prefixed("u", userColumns)+`
+FROM pwikit_poll_vote v
+JOIN web_user u ON u.id = v.user_id
+WHERE v.poll_id = $1
+ORDER BY v.created_at, u.username`)
+
+func (d *DB) PollVoters(ctx context.Context, pollID int64) ([]PollVoter, error) {
+	rows, err := d.pool.Query(ctx, qPollVoters, pollID)
+	if err != nil {
+		return nil, fmt.Errorf("read voters of poll %d: %w", pollID, err)
+	}
+	defer rows.Close()
+	var out []PollVoter
+	for rows.Next() {
+		var v PollVoter
+		dest, finish := userDest(&v.User)
+		if err := rows.Scan(append([]any{&v.Choice}, dest...)...); err != nil {
+			return nil, fmt.Errorf("scan voter of poll %d: %w", pollID, err)
+		}
+		finish()
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+var qClearPollChoices = register("ClearPollChoices", `
+DELETE FROM pwikit_poll_vote WHERE poll_id = $1 AND user_id = $2`)
+
+var qAddPollChoice = register("AddPollChoice", `
+INSERT INTO pwikit_poll_vote (poll_id, user_id, choice, created_at) VALUES ($1, $2, $3, $4)`)
+
+func (d *DB) SetPollChoices(ctx context.Context, pollID, userID int64, choices []string, at time.Time) error {
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin poll vote: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, qClearPollChoices, pollID, userID); err != nil {
+		return fmt.Errorf("clear choices in poll %d: %w", pollID, err)
+	}
+	for _, choice := range choices {
+		if _, err := tx.Exec(ctx, qAddPollChoice, pollID, userID, choice, at); err != nil {
+			return fmt.Errorf("add choice in poll %d: %w", pollID, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit poll vote: %w", err)
+	}
+	return nil
+}

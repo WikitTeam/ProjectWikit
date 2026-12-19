@@ -10,6 +10,7 @@ import { makeDate } from './articles/date'
 import { makeFootnote } from './articles/footnote'
 import { makeInputState, keepInputState } from './articles/input-state'
 import Chatroom from './chat/chatroom'
+import Poll from './poll/poll'
 import { makeInterwiki } from './articles/interwiki'
 import { makeLightbox } from './articles/lightbox'
 import { makeListPages } from './articles/list-pages'
@@ -145,6 +146,18 @@ window.addEventListener('DOMContentLoaded', () => {
         renderTo(node, <AdminSusUsers />)
       } else if (node.classList.contains('w-chatroom')) {
         renderTo(node, <Chatroom roomId={Number(node.dataset.roomId)} page={node.dataset.page || ''} />)
+      } else if (node.classList.contains('w-poll')) {
+        renderTo(
+          node,
+          <Poll
+            name={node.dataset.name || ''}
+            page={node.dataset.page || ''}
+            options={JSON.parse(node.dataset.options || '[]')}
+            questionHTML={node.querySelector('.w-poll-question')?.innerHTML || ''}
+            preview={node.dataset.preview === 'true'}
+            votersKept={node.dataset.votersKept === 'true'}
+          />,
+        )
       } else if (node.classList.contains('w-search-module')) {
         renderTo(node, <SearchModule {...JSON.parse(node.dataset.config!)} />)
       }
