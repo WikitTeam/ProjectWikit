@@ -281,3 +281,42 @@ func TestListWikisPicksSites(t *testing.T) {
 		}
 	}
 }
+
+func TestListWikisPrependAndAppendLine(t *testing.T) {
+	data := &wikiData{listData: &listData{}, wikis: sampleWikis()}
+	env, seen := wikiEnv(t, data)
+	params := map[string]string{"order": "pages", "limit": "2", "prependline": "||~ Site||", "appendline": "|| end ||"}
+	if _, err := module.Render(env, "listwikis", params, "||%%wiki_slug%%||"); err != nil {
+		t.Fatalf("Render(listwikis) err = %v, want nil", err)
+	}
+	want := "||~ Site||\n||scr||\n||hub||\n|| end ||"
+	if len(*seen) != 1 || (*seen)[0] != want {
+		t.Errorf("rendered sources = %q, want [%q]", *seen, want)
+	}
+}
+
+func TestListWikisHeadAndFoot(t *testing.T) {
+	data := &wikiData{listData: &listData{}, wikis: sampleWikis()}
+	env, seen := wikiEnv(t, data)
+	body := "[[head]]\nTop\n[[/head]]\n[[body]]\n* %%wiki_slug%%\n[[/body]]\n[[foot]]\nBottom\n[[/foot]]"
+	if _, err := module.Render(env, "listwikis", map[string]string{"order": "pages", "limit": "1", "prependline": "ignored"}, body); err != nil {
+		t.Fatalf("Render(listwikis) err = %v, want nil", err)
+	}
+	want := "Top\n\n* scr\nBottom"
+	if len(*seen) != 1 || (*seen)[0] != want {
+		t.Errorf("rendered sources = %q, want [%q]", *seen, want)
+	}
+}
+
+func TestListWikisEmptySkipsPrependLine(t *testing.T) {
+	data := &wikiData{listData: &listData{}, wikis: sampleWikis()}
+	env, seen := wikiEnv(t, data)
+	params := map[string]string{"site": "nowhere", "prependline": "head", "appendline": "foot"}
+	out, err := module.Render(env, "listwikis", params, "%%wiki_slug%%")
+	if err != nil {
+		t.Fatalf("Render(listwikis) err = %v, want nil", err)
+	}
+	if out != "" || len(*seen) != 0 {
+		t.Errorf("Render(listwikis) = %q with sources %q, want empty", out, *seen)
+	}
+}

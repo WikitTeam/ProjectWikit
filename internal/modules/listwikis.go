@@ -272,6 +272,14 @@ func renderListWikis(env module.Env, params map[string]string, body string) (str
 			return "", err
 		}
 	}
+	prepend, appendix := params["prependline"], params["appendline"]
+	var head string
+	if sections := listpages.Split(body); sections.HasBody {
+		body, head = sections.Body, sections.Head
+		if sections.Foot != "" {
+			appendix = sections.Foot
+		}
+	}
 	template := strings.Trim(body, "\n")
 	var source strings.Builder
 	shown := 0
@@ -309,7 +317,16 @@ func renderListWikis(env module.Env, params map[string]string, body string) (str
 			return vars.Lookup(name)
 		}) + "\n")
 	}
-	return renderListSource(env, pc, source.String())
+	if shown == 0 {
+		return "", nil
+	}
+	switch {
+	case head != "":
+		return renderListSource(env, pc, head+"\n\n"+source.String()+appendix)
+	case prepend != "":
+		return renderListSource(env, pc, prepend+"\n"+source.String()+appendix)
+	}
+	return renderListSource(env, pc, source.String()+appendix)
 }
 
 func hubPages(env module.Env, category string) (map[string]*db.Article, error) {
