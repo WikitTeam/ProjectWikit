@@ -5,6 +5,12 @@
   <div class="widget-content">
     {{$scope := t "admin.announcement-scope-site"}}{{if .Announcement.Instance}}{{$scope = t "admin.announcement-scope-instance"}}{{end}}
     {{template "row_static" dict "k" "admin.f-announcement-scope" "v" $scope}}
+    {{with .Announcement.Roles}}
+    <div class="control-group">
+      <span class="control-label">{{t "admin.f-announcement-roles"}}</span>
+      <div class="controls">{{range .}}<span class="state">{{esc .}}</span> {{end}}</div>
+    </div>
+    {{end}}
     {{template "row_static" dict "k" "admin.announcement-by" "v" .Announcement.Author}}
     <div class="control-group">
       <span class="control-label">{{t "admin.announcement-sent-at"}}</span>

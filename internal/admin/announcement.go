@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,8 +39,14 @@ func (h *Handler) announcements(w http.ResponseWriter, r *http.Request, loc *i18
 	if rest := strings.Trim(strings.TrimPrefix(r.URL.Path, Prefix+announcementSlug), "/"); rest != "" {
 		return h.announcementDetail(w, r, loc, current, rest)
 	}
+	all, err := h.deps.DB.AllRoles(ctx, current.ID)
+	if err != nil {
+		return err
+	}
+	choices := assignableRoles(all)
 	problem := ""
 	var preview *announcementPreview
+	var picked []db.RoleChoice
 	if r.Method == http.MethodPost {
 		if !h.verified(w, r) {
 			return nil
@@ -47,10 +54,16 @@ func (h *Handler) announcements(w http.ResponseWriter, r *http.Request, loc *i18
 		title := strings.TrimSpace(r.PostFormValue("title"))
 		body := strings.TrimSpace(r.PostFormValue("body"))
 		wide := instance && r.PostFormValue("scope") == "instance"
-		checked := announcementDigest(title, body, wide)
+		narrowed := !wide && r.PostFormValue("to_roles") != ""
+		if narrowed {
+			picked = pickedRoles(r.PostForm["role"], choices)
+		}
+		checked := announcementDigest(title, body, wide, picked)
 		switch {
 		case body == "":
 			problem = loc.T("admin.announcement-empty")
+		case narrowed && len(picked) == 0:
+			problem = loc.T("admin.announcement-no-roles")
 		case r.PostFormValue("send") == "" || r.PostFormValue("checked") != checked:
 			if r.PostFormValue("send") != "" {
 				problem = loc.T("admin.announcement-changed")
@@ -61,8 +74,13 @@ func (h *Handler) announcements(w http.ResponseWriter, r *http.Request, loc *i18
 			}
 			preview = &announcementPreview{Title: title, HTML: html, Checked: checked}
 		default:
-			if err := h.sendAnnouncement(r, loc, current, title, body, wide); err != nil {
+			reached, err := h.sendAnnouncement(r, loc, current, title, body, wide, picked)
+			if err != nil {
 				return err
+			}
+			if !reached {
+				problem = loc.T("admin.announcement-nobody")
+				break
 			}
 			screen := "site"
 			if wide {
@@ -74,6 +92,10 @@ func (h *Handler) announcements(w http.ResponseWriter, r *http.Request, loc *i18
 		}
 	}
 
+	chosen := map[int64]bool{}
+	for _, role := range picked {
+		chosen[role.ID] = true
+	}
 	history, err := h.deps.DB.Announcements(ctx, current.ID)
 	if err != nil {
 		return err
@@ -85,6 +107,9 @@ func (h *Handler) announcements(w http.ResponseWriter, r *http.Request, loc *i18
 		"Body":     r.PostFormValue("body"),
 		"Instance": instance,
 		"Wide":     r.PostFormValue("scope") == "instance",
+		"Roles":    choices,
+		"ToRoles":  r.PostFormValue("to_roles") != "",
+		"Chosen":   chosen,
 		"Preview":  preview,
 		"Sent":     sent,
 		"History":  history,
@@ -123,12 +148,16 @@ type announcementPreview struct {
 
 // Sending is only offered for exactly what was previewed. A field changed after
 // the preview no longer matches this, so the screen asks for a fresh one.
-func announcementDigest(title, body string, wide bool) string {
+func announcementDigest(title, body string, wide bool, roles []db.RoleChoice) string {
 	scope := "site"
 	if wide {
 		scope = "instance"
 	}
-	joined, _ := json.Marshal([]string{scope, title, body})
+	fields := []string{scope, title, body}
+	for _, role := range roles {
+		fields = append(fields, strconv.FormatInt(role.ID, 10))
+	}
+	joined, _ := json.Marshal(fields)
 	sum := sha256.Sum256(joined)
 	return hex.EncodeToString(sum[:])
 }
@@ -144,12 +173,24 @@ func (h *Handler) renderAnnouncement(r *http.Request, loc *i18n.Localizer, curre
 	return out.Body, err
 }
 
-func (h *Handler) sendAnnouncement(r *http.Request, loc *i18n.Localizer, current *db.Site, title, body string, wide bool) error {
+// Only roles the form offered are kept, so an id from another site cannot widen
+// or redirect the audience.
+func pickedRoles(raw []string, choices []db.RoleChoice) []db.RoleChoice {
+	var out []db.RoleChoice
+	for _, role := range choices {
+		if slices.Contains(raw, strconv.FormatInt(role.ID, 10)) {
+			out = append(out, role)
+		}
+	}
+	return out
+}
+
+func (h *Handler) sendAnnouncement(r *http.Request, loc *i18n.Localizer, current *db.Site, title, body string, wide bool, roles []db.RoleChoice) (bool, error) {
 	ctx := r.Context()
 	author := auth.FromContext(ctx)
 	html, err := h.renderAnnouncement(r, loc, current, body)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	var scope *int64
@@ -157,21 +198,34 @@ func (h *Handler) sendAnnouncement(r *http.Request, loc *i18n.Localizer, current
 	if !wide {
 		scope = &siteID
 	}
-	audience, err := h.deps.DB.AnnouncementAudience(ctx, scope)
+	ids := make([]int64, 0, len(roles))
+	names := make([]string, 0, len(roles))
+	for _, role := range roles {
+		ids = append(ids, role.ID)
+		names = append(names, role.Name)
+	}
+	audience, err := h.deps.DB.AnnouncementAudience(ctx, scope, ids)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if len(audience) == 0 {
+		return false, nil
 	}
 	name := ""
 	if author != nil {
 		name = author.DisplayLabel()
 	}
-	meta, err := json.Marshal(map[string]any{"title": title, "message": html, "author": name, "instance": wide})
+	fields := map[string]any{"title": title, "message": html, "author": name, "instance": wide}
+	if len(names) > 0 {
+		fields["roles"] = names
+	}
+	meta, err := json.Marshal(fields)
 	if err != nil {
-		return err
+		return false, err
 	}
 	notifySite := siteID
 	if wide {
 		notifySite = 0
 	}
-	return h.deps.DB.SendNotification(ctx, notifySite, db.NotifyAnnouncement, string(meta), audience, time.Now().UTC())
+	return true, h.deps.DB.SendNotification(ctx, notifySite, db.NotifyAnnouncement, string(meta), audience, time.Now().UTC())
 }

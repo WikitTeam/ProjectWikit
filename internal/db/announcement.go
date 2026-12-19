@@ -20,11 +20,15 @@ FROM web_user u
 WHERE `+realUser+`
   AND ($1::bigint IS NULL
     OR EXISTS (SELECT 1 FROM web_user_roles ur JOIN web_role r ON r.id = ur.role_id
-               WHERE ur.user_id = u.id AND r.site_id = $1))
+               WHERE ur.user_id = u.id AND r.site_id = $1
+                 AND (cardinality($2::bigint[]) = 0 OR r.id = ANY($2))))
 ORDER BY u.id`)
 
-func (d *DB) AnnouncementAudience(ctx context.Context, siteID *int64) ([]int64, error) {
-	rows, err := d.pool.Query(ctx, qAnnouncementAudience, siteID)
+func (d *DB) AnnouncementAudience(ctx context.Context, siteID *int64, roleIDs []int64) ([]int64, error) {
+	if roleIDs == nil {
+		roleIDs = []int64{}
+	}
+	rows, err := d.pool.Query(ctx, qAnnouncementAudience, siteID, roleIDs)
 	if err != nil {
 		return nil, fmt.Errorf("read the announcement audience: %w", err)
 	}
@@ -45,11 +49,13 @@ type Announcement struct {
 	Title    string
 	Author   string
 	Instance bool
+	Roles    []string
 	SentAt   time.Time
 }
 
 var qAnnouncements = register("Announcements", `
-SELECT n.id, coalesce(n.meta->>'title', ''), coalesce(n.meta->>'author', ''), n.site_id IS NULL, n.created_at
+SELECT n.id, coalesce(n.meta->>'title', ''), coalesce(n.meta->>'author', ''), n.site_id IS NULL,
+       ARRAY(SELECT jsonb_array_elements_text(coalesce(n.meta->'roles', '[]'))), n.created_at
 FROM web_usernotification n
 WHERE n.type = 'announcement' AND (n.site_id = $1 OR n.site_id IS NULL)
 ORDER BY n.created_at DESC
@@ -64,7 +70,7 @@ func (d *DB) Announcements(ctx context.Context, siteID int64) ([]Announcement, e
 	var out []Announcement
 	for rows.Next() {
 		var a Announcement
-		if err := rows.Scan(&a.ID, &a.Title, &a.Author, &a.Instance, &a.SentAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Title, &a.Author, &a.Instance, &a.Roles, &a.SentAt); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
 		}
 		out = append(out, a)
@@ -73,7 +79,8 @@ func (d *DB) Announcements(ctx context.Context, siteID int64) ([]Announcement, e
 }
 
 var qAnnouncement = register("Announcement", `
-SELECT n.id, coalesce(n.meta->>'title', ''), coalesce(n.meta->>'author', ''), n.site_id IS NULL, n.created_at,
+SELECT n.id, coalesce(n.meta->>'title', ''), coalesce(n.meta->>'author', ''), n.site_id IS NULL,
+       ARRAY(SELECT jsonb_array_elements_text(coalesce(n.meta->'roles', '[]'))), n.created_at,
        coalesce(n.meta->>'message', '')
 FROM web_usernotification n
 WHERE n.id = $2 AND n.type = 'announcement' AND (n.site_id = $1 OR n.site_id IS NULL)`)
@@ -83,7 +90,7 @@ WHERE n.id = $2 AND n.type = 'announcement' AND (n.site_id = $1 OR n.site_id IS 
 func (d *DB) Announcement(ctx context.Context, siteID, id int64) (Announcement, string, error) {
 	var a Announcement
 	var message string
-	err := d.pool.QueryRow(ctx, qAnnouncement, siteID, id).Scan(&a.ID, &a.Title, &a.Author, &a.Instance, &a.SentAt, &message)
+	err := d.pool.QueryRow(ctx, qAnnouncement, siteID, id).Scan(&a.ID, &a.Title, &a.Author, &a.Instance, &a.Roles, &a.SentAt, &message)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, "", ErrNotFound
 	}

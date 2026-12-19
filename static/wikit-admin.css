@@ -290,6 +290,8 @@ body.admin .system-content .content .checkbox {
   font-size: 14px; font-weight: 400; margin: 0 0 4px;
 }
 body.admin .system-content .content .checkbox input { width: auto; }
+body.admin .system-content .content .role-picks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; padding-left: 20px; }
+body.admin .system-content .content .role-picks[hidden] { display: none; }
 .admin-shell .narrow-2 { max-width: 150px; }
 .admin-shell .narrow-3 { max-width: 230px; }
 .admin-shell .narrow-4 { max-width: 310px; }
