@@ -189,6 +189,16 @@ body.admin .system-content .content .link-out {
 .admin-shell .state.pending { border-style: dashed; }
 .admin-shell .state.bad { border-color: var(--danger); color: var(--danger); }
 
+.admin-shell .super-only {
+  display: inline-flex; align-items: center; gap: 4px; vertical-align: middle;
+  margin-left: 6px; padding: 0 6px; border: 1px solid #d4b35a; border-radius: var(--rad-sm);
+  background: #fbf5e3; color: #7a5d12; font-size: 11px; font-weight: 400; line-height: 17px;
+  letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: help;
+}
+.admin-shell .super-only i { font-size: 10px; }
+.admin-shell .control-label .super-only { display: flex; width: max-content; margin: 4px 0 0; }
+.admin-shell .super-only-beside { margin: 7px 8px 0 0; }
+
 body.admin .system-content .content .btn {
   display: inline-flex; align-items: center; gap: 6px;
   margin: 0; padding: 7px 12px; width: auto;

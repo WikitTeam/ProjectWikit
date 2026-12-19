@@ -1,0 +1,55 @@
+{{define "site_list.html"}}
+{{template "form_error" .Error}}
+{{with .Created}}
+<div class="alert alert-success">
+  {{t "admin.site-new-done" "title" .Title}} <a href="{{esc $.Scheme}}://{{esc .Domain}}{{esc $.Port}}/">{{esc $.Scheme}}://{{esc .Domain}}{{esc $.Port}}/</a>
+  {{if $.NeedsTLS}}<div>{{t "admin.site-new-restart"}}</div>{{end}}
+</div>
+{{end}}
+<div class="widget-box narrow">
+  <div class="widget-title"><i class="fas fa-plus"></i><h5>{{t "admin.site-new"}}</h5></div>
+  <div class="widget-content">
+    <form method="POST" action="{{esc .Action}}">
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+      {{template "row_text" dict "n" "slug" "k" "admin.f-site-slug" "v" .Form.Slug "w" "narrow-3" "h" "admin.h-site-slug"}}
+      {{template "row_text" dict "n" "title" "k" "admin.f-title" "v" .Form.Title "w" "narrow-5"}}
+      {{template "row_text" dict "n" "headline" "k" "admin.f-headline" "v" .Form.Headline "w" "narrow-5"}}
+      {{template "row_text" dict "n" "domain" "k" "admin.f-domain" "v" .Form.Domain "w" "narrow-4" "ph" "wiki.example.com"}}
+      {{template "row_text" dict "n" "media_domain" "k" "admin.f-media-domain" "v" .Form.MediaDomain "w" "narrow-4" "ph" "files.example.com" "h" "admin.h-site-media-domain"}}
+      <div class="control-group">
+        <label class="control-label" for="id_language">{{t "admin.f-language"}}</label>
+        <div class="controls">
+          <select id="id_language" name="language" class="narrow-3">
+            {{range $.Languages}}<option value="{{esc .Tag}}"{{if eq .Tag $.Form.Language}} selected{{end}}>{{esc .Name}}</option>{{end}}
+          </select>
+        </div>
+      </div>
+      {{template "row_text" dict "n" "superuser" "k" "admin.f-new-site-superuser" "v" .Form.Superuser "w" "narrow-3" "h" "admin.h-site-superuser"}}
+      {{template "row_check" dict "n" "seed" "k" "admin.f-site-seed" "l" "admin.l-site-seed" "v" .Form.Seed}}
+      <div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i>{{t "admin.site-new-create"}}</button></div>
+    </form>
+  </div>
+</div>
+<table class="table table-hover">
+  <thead>
+    <tr>
+      <th>{{t "admin.f-site-slug"}}</th>
+      <th>{{t "admin.f-title"}}</th>
+      <th>{{t "admin.f-domain"}}</th>
+      <th>{{t "admin.f-media-domain"}}</th>
+      <th>{{t "admin.f-language"}}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Sites}}
+    <tr>
+      <td class="stamp">{{esc .Slug}}</td>
+      <td><a href="{{esc $.Scheme}}://{{esc .Domain}}{{esc $.Port}}/">{{esc .Title}}</a></td>
+      <td class="stamp">{{esc .Domain}}</td>
+      <td class="stamp">{{if ne .MediaDomain .Domain}}{{esc .MediaDomain}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
+      <td>{{esc (index $.LangNames .Language)}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
 )
@@ -16,6 +17,9 @@ type NewSite struct {
 	MediaDomain string
 	Language    string
 	RoleNames   map[string]string
+	Superuser   int64
+	CreatedBy   int64
+	CreatedAt   time.Time
 }
 
 var qInsertSite = register("InsertSite", `
@@ -126,6 +130,15 @@ func (d *DB) CreateSite(ctx context.Context, s NewSite) (int64, error) {
 		}
 		if _, err := tx.Exec(ctx, qGrantRolePermission, roleID, role.permissions); err != nil {
 			return 0, fmt.Errorf("grant %q on site %q: %w", role.slug, s.Slug, err)
+		}
+	}
+	if s.Superuser != 0 {
+		var by *int64
+		if s.CreatedBy != 0 {
+			by = &s.CreatedBy
+		}
+		if _, err := tx.Exec(ctx, qGrantSiteSuperuser, id, s.Superuser, by, s.CreatedAt); err != nil {
+			return 0, fmt.Errorf("make %d a superuser of site %q: %w", s.Superuser, s.Slug, err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

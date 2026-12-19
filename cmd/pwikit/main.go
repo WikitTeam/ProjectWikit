@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -382,8 +381,8 @@ func serve(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	go account.DeletionPurger(conn, log, time.Hour)(ctx)
 	defer stack.close()
+	go account.DeletionPurger(conn, log, time.Hour)(ctx)
 	// Only the page handler answers a name a person typed, so only it explains
 	// an unresolved one. The rest are reached from inside a page.
 	served := func(h http.Handler) http.Handler {
@@ -412,8 +411,8 @@ func serve(ctx context.Context, args []string) (err error) {
 	reset := served(stack.reset)
 	tickets := served(stack.tickets)
 	emailLinks := served(stack.emailLinks)
-	restore := served(stack.restore)
 	settings := served(stack.settings)
+	restore := served(stack.restore)
 	adminPages := served(stack.adminPages)
 	favesAPI := served(stack.favesAPI)
 	ownRowsAPI := served(stack.ownRowsAPI)
@@ -453,8 +452,8 @@ func serve(ctx context.Context, args []string) (err error) {
 		account.MembershipPath:       tickets,
 		account.MembershipQuizPath:   tickets,
 		account.EmailPrefix:          emailLinks,
-		account.RestorePrefix:        restore,
 		account.SettingsPrefix:       settings,
+		account.RestorePrefix:        restore,
 		admin.Bare:                   adminPages,
 		admin.Prefix:                 adminPages,
 		userpage.FavouritesPrefix:    reactivePages,
@@ -641,8 +640,6 @@ func seedPages(args []string) error {
 	return nil
 }
 
-var slugPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-
 func createSite(args []string) error {
 	fs := flag.NewFlagSet("createsite", flag.ContinueOnError)
 	slug := fs.String("slug", "", "short name for the site, letters, digits, - and _")
@@ -664,7 +661,7 @@ func createSite(args []string) error {
 			return fmt.Errorf("no -%s", name)
 		}
 	}
-	if !slugPattern.MatchString(*slug) {
+	if !site.ValidSlug(*slug) {
 		return fmt.Errorf("slug %q may only hold letters, digits, - and _", *slug)
 	}
 	if *mediaDomain == "" {

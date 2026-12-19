@@ -116,6 +116,12 @@ func PublicHost(value string) bool {
 	return true
 }
 
+var slugPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+func ValidSlug(value string) bool {
+	return slugPattern.MatchString(value)
+}
+
 // A value no request can carry stores a site that nothing reaches and nothing
 // reports, so a scheme or a path is refused here rather than later.
 func ValidHost(value string) bool {

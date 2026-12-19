@@ -10,12 +10,13 @@
     <div class="widget-title"><i class="fas fa-user"></i><h5>{{t "admin.user-identity"}}</h5></div>
     <div class="widget-content">
       {{if .MayAccount}}
+      <p class="hint">{{t "admin.account-others-read-only"}}</p>
       {{template "row_text" dict "n" "username" "k" "admin.f-username" "v" .User.Username "w" "narrow-4"}}
       {{template "row_text" dict "n" "wikidot_username" "k" "admin.f-wikidot-username" "v" .User.WikidotUsername "w" "narrow-4"}}
       {{template "row_text" dict "n" "display_name" "k" "admin.f-display-name" "v" .User.DisplayName "w" "narrow-4"}}
       {{if .SeeEmail}}
       <div class="control-group">
-        <label class="control-label" for="id_email">{{t "admin.f-email"}}</label>
+        <label class="control-label" for="id_email">{{t "admin.f-email"}}{{template "super_only"}}</label>
         <div class="controls">
           <input type="text" id="id_email" name="email" value="{{esc .User.Email}}" class="narrow-5">
           {{if .Hold.Held}}<span class="email-hold">{{if .Hold.HeldUntil}}{{t "admin.email-held" "email" (esc .Hold.Held) "when" (when .Hold.HeldUntil)}}{{else}}{{t "admin.email-held-waiting" "email" (esc .Hold.Held)}}{{end}}<button type="submit" name="hold" value="cancel" class="btn-link">{{t "admin.email-hold-cancel"}}</button></span>{{end}}
@@ -47,7 +48,7 @@
       {{template "row_static" dict "k" "admin.f-username" "v" .User.Username}}
       {{template "row_static" dict "k" "admin.f-wikidot-username" "v" .User.WikidotUsername}}
       {{template "row_static" dict "k" "admin.f-display-name" "v" .User.DisplayName}}
-      {{if .SeeEmail}}{{template "row_static" dict "k" "admin.f-email" "v" .User.Email}}{{end}}
+      {{if .SeeEmail}}{{template "row_static" dict "k" "admin.f-email" "v" .User.Email "s" true}}{{end}}
       {{template "row_static" dict "k" "admin.f-bio" "v" .User.Bio}}
       {{range .Fields}}{{template "row_static" dict "k" (printf "profile.field-%s" .Key) "v" .Value}}{{end}}
       {{end}}
@@ -55,8 +56,8 @@
       {{template "row_static" dict "k" "admin.f-rank" "v" (printf "%d" .User.OperationIndex)}}
       {{if .SeeKey}}{{template "row_static" dict "k" "admin.f-api-key" "v" .User.APIKey}}{{end}}
       {{if .SeeEmail}}
-      {{template "row_time" dict "k" "admin.f-last-login" "v" (when .LastLogin)}}
-      {{template "row_static" dict "k" "admin.f-last-address" "v" .LastAddress}}
+      {{template "row_time" dict "k" "admin.f-last-login" "v" (when .LastLogin) "s" true}}
+      {{template "row_static" dict "k" "admin.f-last-address" "v" .LastAddress "s" true}}
       {{end}}
       {{if not .MayAccount}}<p class="hint">{{t "admin.account-needs-superuser"}}</p>{{end}}
     </div>
@@ -84,7 +85,7 @@
 
   {{if .MayAccount}}
   <div class="widget-box narrow">
-    <div class="widget-title"><i class="fas fa-lock"></i><h5>{{t "admin.user-state"}}</h5></div>
+    <div class="widget-title"><i class="fas fa-lock"></i><h5>{{t "admin.user-state"}}</h5>{{template "super_only"}}</div>
     <div class="widget-content">
       <p class="hint">{{t "admin.account-state-hint"}}</p>
       {{template "row_check" dict "n" "is_active" "k" "admin.f-active" "l" "admin.l-active" "v" (.User.ActiveAt .Now)}}

@@ -165,3 +165,40 @@ func TestCreateSiteGivesMemberItsPermissions(t *testing.T) {
 		t.Errorf("CreateSite() member permissions = %q, want %q", got["member"].permissions, want)
 	}
 }
+
+func TestCreateSiteMakesTheNamedSuperuser(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := context.Background()
+	user := scratchUser(t, d, "probe-site-admin")
+	stamp := strconv.FormatInt(time.Now().UnixNano(), 36)
+	siteID, err := d.CreateSite(ctx, NewSite{
+		Slug: "probe-" + stamp, Title: "Probe",
+		Domain: "probe-" + stamp + ".test", MediaDomain: "probe-" + stamp + ".test",
+		Superuser: user, CreatedAt: time.Now(),
+	})
+	if err != nil {
+		t.Fatalf("CreateSite() err = %v, want nil", err)
+	}
+	t.Cleanup(func() {
+		for _, sql := range []string{
+			`DELETE FROM pwikit_site_superuser WHERE site_id = $1`,
+			`DELETE FROM web_role_permissions WHERE role_id IN (SELECT id FROM web_role WHERE site_id = $1)`,
+			`DELETE FROM web_role WHERE site_id = $1`,
+			`DELETE FROM web_settings WHERE site_id = $1`,
+			`DELETE FROM web_site WHERE id = $1`,
+		} {
+			d.pool.Exec(context.Background(), sql, siteID)
+		}
+	})
+
+	if got, err := d.IsSiteSuperuser(ctx, siteID, user); err != nil || !got {
+		t.Errorf("IsSiteSuperuser(new site) = %t, %v, want true, nil", got, err)
+	}
+	roles, err := d.RolesByUser(ctx, siteID, user)
+	if err != nil {
+		t.Fatalf("RolesByUser() err = %v, want nil", err)
+	}
+	if len(roles) != 0 {
+		t.Errorf("RolesByUser(new site) = %v, want none", roles)
+	}
+}

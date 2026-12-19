@@ -34,7 +34,7 @@
     <tr>
       <th>{{t "admin.f-user"}}</th>
       <th>{{t "admin.f-user-type"}}</th>
-      {{if .SeeEmail}}<th>{{t "admin.f-email"}}</th>{{end}}
+      {{if .SeeEmail}}<th>{{t "admin.f-email"}} {{template "super_only"}}</th>{{end}}
       <th>{{t "admin.f-state"}}</th>
       <th class="right"></th>
     </tr>

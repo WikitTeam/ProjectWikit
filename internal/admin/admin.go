@@ -149,8 +149,11 @@ var groups = []struct {
 	}},
 	{"records", "admin.group-records", "fa-clipboard-list", []railEntry{
 		{adminLogSlug, "fa-clock"},
-		{suspiciousSlug, "fa-eye"},
+	}},
+	{"super", "admin.group-super", "fa-user-shield", []railEntry{
+		{sitesSlug, "fa-globe"},
 		{usernameLockSlug, "fa-user-lock"},
+		{suspiciousSlug, "fa-eye"},
 	}},
 }
 

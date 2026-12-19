@@ -1,8 +1,10 @@
+{{define "super_only"}}<span class="super-only" title="{{t "admin.super-only-hint"}}"><i class="fas fa-user-shield"></i>{{t "admin.super-only"}}</span>{{end}}
+
 {{define "form_error"}}{{if .}}<div class="alert alert-error">{{esc .}}</div>{{end}}{{end}}
 
 {{define "row_text"}}
 <div class="control-group">
-  <label class="control-label" for="id_{{esc .n}}">{{t .k}}</label>
+  <label class="control-label" for="id_{{esc .n}}">{{t .k}}{{if .s}}{{template "super_only"}}{{end}}</label>
   <div class="controls">
     <input type="text" id="id_{{esc .n}}" name="{{esc .n}}" value="{{esc .v}}"{{if .w}} class="{{esc .w}}"{{end}}{{if .ph}} placeholder="{{esc .ph}}"{{end}}>
     {{if .h}}<span class="hint">{{t .h}}</span>{{end}}
@@ -29,7 +31,7 @@
 
 {{define "row_check"}}
 <div class="control-group">
-  <span class="control-label">{{t .k}}</span>
+  <span class="control-label">{{t .k}}{{if .s}}{{template "super_only"}}{{end}}</span>
   <div class="controls">
     <label class="checkbox"><input type="checkbox" name="{{esc .n}}" value="1"{{if .v}} checked{{end}}{{if .c}} data-confirm="{{t .c}}"{{if .off}} data-confirm-off="{{t .off}}"{{end}}{{if .again}} data-confirm-again="{{t "admin.confirm-drop-again"}}"{{end}} data-confirm-ok="{{t "admin.confirm-ok"}}" data-confirm-cancel="{{t "admin.cancel"}}"{{end}}> {{t .l}}</label>
     {{if .h}}<span class="hint">{{t .h}}</span>{{end}}
@@ -39,14 +41,14 @@
 
 {{define "row_static"}}
 <div class="control-group">
-  <span class="control-label">{{t .k}}</span>
+  <span class="control-label">{{t .k}}{{if .s}}{{template "super_only"}}{{end}}</span>
   <div class="controls"><span class="stamp">{{if .v}}{{esc .v}}{{else}}—{{end}}</span></div>
 </div>
 {{end}}
 
 {{define "row_time"}}
 <div class="control-group">
-  <span class="control-label">{{t .k}}</span>
+  <span class="control-label">{{t .k}}{{if .s}}{{template "super_only"}}{{end}}</span>
   <div class="controls"><span class="stamp">{{if .v}}{{.v}}{{else}}—{{end}}</span></div>
 </div>
 {{end}}
