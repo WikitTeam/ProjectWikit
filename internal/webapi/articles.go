@@ -305,6 +305,8 @@ func (h *Articles) render(r *http.Request, article *db.Article, source string) (
 		return "", err
 	}
 	pc := page.NewContext(article, article, params, user)
+	// An old revision must not write its polls back over the current ones.
+	pc.Preview = true
 	html, err := env.HTML(page.PreRender(source, vars), info, env.Callbacks(vars, pc), renderer.ModeArticle)
 	if err != nil {
 		return "", err

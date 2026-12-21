@@ -205,6 +205,8 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
         return t('poll.unverified')
       case 'forbidden':
         return t('poll.forbidden')
+      case 'unapproved':
+        return t('poll.unapproved')
       default:
         return null
     }

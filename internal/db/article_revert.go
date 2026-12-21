@@ -241,6 +241,7 @@ func (d *DB) WriteRevertEntry(ctx context.Context, w RevertWrite) (Revision, err
 
 var (
 	qAddArticleVersion = register("AddArticleVersion", `
+WITH stale AS (UPDATE pwikit_poll SET present = false WHERE article_id = $1)
 INSERT INTO web_articleversion (article_id, source, created_at)
 VALUES ($1, $2, $3)
 RETURNING id`)

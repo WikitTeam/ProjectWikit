@@ -180,8 +180,18 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 		return "", err
 	}
 	saved := env.Page != nil && env.Page.Article != nil && !env.Page.Preview
+	if env.Page != nil && env.Page.Article != nil &&
+		!env.Page.Claim("poll:"+strconv.FormatInt(env.Page.Article.ID, 10)+":"+strings.ToLower(p.Name)) {
+		return "", &module.Error{Message: env.Text("poll-same-name", "name", p.Name)}
+	}
 	want := *p
 	if saved {
+		p.Approved = env.Site == nil || env.Site.PollsByMembers
+		if !p.Approved {
+			if p.Approved, err = env.Data.MayStartPoll(env.Page.Article); err != nil {
+				return "", err
+			}
+		}
 		p.ArticleID = env.Page.Article.ID
 		if err := env.Data.SavePoll(p); err != nil {
 			return "", err
@@ -269,7 +279,7 @@ func pollFor(env module.Env, params map[string]string) (*db.Poll, error) {
 		return nil, &module.Error{Message: env.Text("poll-unknown")}
 	}
 	p, err := env.Data.PollByName(env.Page.Article.ID, strings.TrimSpace(params["name"]))
-	if errors.Is(err, db.ErrNotFound) {
+	if errors.Is(err, db.ErrNotFound) || (err == nil && !p.Present) {
 		return nil, &module.Error{Message: env.Text("poll-unknown")}
 	}
 	return p, err
@@ -304,6 +314,9 @@ func (v *pollViewer) manages() bool {
 }
 
 func pollMayVote(v *pollViewer, p *db.Poll, now time.Time) (bool, string) {
+	if !p.Approved {
+		return false, "unapproved"
+	}
 	if pollClosed(p, now) {
 		return false, "closed"
 	}
@@ -454,6 +467,8 @@ func pollVote(env module.Env, params map[string]string) (wikijson.Object, error)
 			return nil, &module.Error{Message: env.Text("poll-closed")}
 		case "notopen":
 			return nil, &module.Error{Message: env.Text("poll-not-open")}
+		case "unapproved":
+			return nil, &module.Error{Message: env.Text("poll-unapproved")}
 		}
 		return nil, &module.Error{Message: env.Text("poll-forbidden")}
 	}

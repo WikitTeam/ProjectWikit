@@ -25,12 +25,12 @@ func (r *PollRow) PageName() string {
 }
 
 const pollRowColumns = pollColumns + `, a.category, a.name, a.title,
-	(SELECT count(DISTINCT v.user_id)::int FROM pwikit_poll_vote v WHERE v.poll_id = p.id)`
+	(SELECT count(DISTINCT v.user_id)::int FROM pwikit_poll_vote v WHERE v.poll_id = p.id AND v.choice = ANY(p.options))`
 
 func scanPollRow(row pgx.Row) (*PollRow, error) {
 	var r PollRow
 	err := row.Scan(&r.ID, &r.SiteID, &r.ArticleID, &r.Name, &r.Question, &r.Options, &r.MaxChoices, &r.ClosesAt,
-		&r.Results, &r.Voters, &r.OpensAt, &r.RoleIDs, &r.Managed, &r.Category, &r.Page, &r.Title, &r.Voted)
+		&r.Results, &r.Voters, &r.OpensAt, &r.RoleIDs, &r.Managed, &r.Present, &r.Approved, &r.Category, &r.Page, &r.Title, &r.Voted)
 	return &r, err
 }
 
@@ -134,4 +134,51 @@ func (d *DB) ClearPollVotes(ctx context.Context, siteID, id int64, userID *int64
 		return 0, fmt.Errorf("clear votes of poll %d: %w", id, err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+var qApprovePoll = register("ApprovePoll", `UPDATE pwikit_poll SET approved = true WHERE site_id = $1 AND id = $2`)
+
+func (d *DB) ApprovePoll(ctx context.Context, siteID, id int64) error {
+	if _, err := d.pool.Exec(ctx, qApprovePoll, siteID, id); err != nil {
+		return fmt.Errorf("approve poll %d: %w", id, err)
+	}
+	return nil
+}
+
+var qPendingPollCount = register("PendingPollCount", `
+SELECT count(*)::int FROM pwikit_poll WHERE site_id = $1 AND NOT approved AND present`)
+
+func (d *DB) PendingPollCount(ctx context.Context, siteID int64) (int, error) {
+	var total int
+	if err := d.pool.QueryRow(ctx, qPendingPollCount, siteID).Scan(&total); err != nil {
+		return 0, fmt.Errorf("count polls awaiting approval: %w", err)
+	}
+	return total, nil
+}
+
+var qSetPollsByMembers = register("SetPollsByMembers", `UPDATE web_site SET polls_by_members = $2 WHERE id = $1`)
+
+func (d *DB) SetPollsByMembers(ctx context.Context, siteID int64, on bool) error {
+	if _, err := d.pool.Exec(ctx, qSetPollsByMembers, siteID, on); err != nil {
+		return fmt.Errorf("set member polls of site %d: %w", siteID, err)
+	}
+	return nil
+}
+
+var qLastSourceEditor = register("LastSourceEditor", `
+SELECT user_id FROM web_articlelogentry
+WHERE article_id = $1 AND type IN ('new', 'source', 'revert')
+ORDER BY rev_number DESC
+LIMIT 1`)
+
+func (d *DB) LastSourceEditor(ctx context.Context, articleID int64) (*int64, error) {
+	var id *int64
+	err := d.pool.QueryRow(ctx, qLastSourceEditor, articleID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read last editor of article %d: %w", articleID, err)
+	}
+	return id, nil
 }

@@ -683,6 +683,7 @@
   "poll.roles-separator": "、",
   "poll.rules-kept": "已有投票，开始时间、可投票身份组与结果公开方式保持不变",
   "poll.rules-managed": "此投票的设置已由管理员调整，页面中的参数暂不生效",
+  "poll.unapproved": "该投票尚待管理员批准",
   "poll.unverified": "验证邮箱后才能投票",
   "poll.vote": "投票",
   "poll.voters": "{count} 人参与",

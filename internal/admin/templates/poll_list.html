@@ -1,4 +1,15 @@
 {{define "poll_list.html"}}
+{{if .Saved}}<div class="alert alert-success">{{t "admin.poll-done-saved"}}</div>{{end}}
+<form method="POST" action="{{esc .Base}}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+  <div class="widget-box narrow">
+    <div class="widget-title"><i class="fas fa-sliders-h"></i><h5>{{t "admin.poll-settings"}}</h5></div>
+    <div class="widget-content">
+      {{template "row_check" dict "n" "polls_by_members" "k" "admin.f-polls-by-members" "l" "admin.l-polls-by-members" "v" .ByMembers "h" "admin.h-polls-by-members"}}
+    </div>
+  </div>
+  <div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>{{t "admin.save"}}</button></div>
+</form>
 <p class="stamp">{{t "admin.count" "n" .Total}}</p>
 <table class="table table-hover">
   <thead>
@@ -13,7 +24,7 @@
     {{range $i, $p := .Polls}}
     <tr>
       <td><a href="/{{esc $p.PageName}}" target="_blank">{{if $p.Title}}{{esc $p.Title}}{{else}}{{esc $p.PageName}}{{end}}</a></td>
-      <td><a href="{{esc $.Base}}{{$p.ID}}">{{esc $p.Name}}</a>{{if $p.Managed}} <span class="state">{{t "admin.poll-managed"}}</span>{{end}}</td>
+      <td><a href="{{esc $.Base}}{{$p.ID}}">{{esc $p.Name}}</a>{{if $p.Managed}} <span class="state">{{t "admin.poll-managed"}}</span>{{end}}{{if not $p.Present}} <span class="state">{{t "admin.poll-absent"}}</span>{{end}}{{if not $p.Approved}} <span class="state pending">{{t "admin.poll-unapproved"}}</span>{{end}}</td>
       <td>{{enum "admin.poll-state-" (index $.States $i)}}</td>
       <td class="num">{{$p.Voted}}</td>
     </tr>

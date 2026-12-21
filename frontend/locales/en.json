@@ -683,6 +683,7 @@
   "poll.roles-separator": ", ",
   "poll.rules-kept": "Votes have been cast, so the start time, voting roles and when results are shown stay as they were",
   "poll.rules-managed": "An administrator has adjusted this poll, so its parameters on the page don't apply for now",
+  "poll.unapproved": "This poll is awaiting approval",
   "poll.unverified": "Verify your email to vote",
   "poll.vote": "Vote",
   "poll.voters": "{count} voted",

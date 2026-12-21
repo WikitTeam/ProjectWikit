@@ -171,6 +171,13 @@ func (h *Handler) queue(ctx context.Context, loc *i18n.Localizer, granted perms.
 		}
 		out = append(out, queueItem{Prefix + inviteSlug + "/", loc.T("admin.open-invites"), total})
 	}
+	if granted.Has(perms.ManagePolls) {
+		total, err := h.deps.DB.PendingPollCount(ctx, siteID(ctx))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, queueItem{Prefix + pollSlug + "/", loc.T("admin.pending-polls"), total})
+	}
 	return out, nil
 }
 

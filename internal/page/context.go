@@ -38,6 +38,8 @@ type Context struct {
 	DropTheme      ThemeDrop
 	OGDescription  string
 	OGImage        string
+
+	claimed map[string]bool
 }
 
 type ThemeDrop int
@@ -55,6 +57,7 @@ func NewContext(article, sourceArticle *db.Article, pathParams PathParams, user 
 		PathParams:    pathParams,
 		User:          user,
 		Status:        http.StatusOK,
+		claimed:       map[string]bool{},
 	}
 	if article != nil {
 		c.Title = article.Title
@@ -76,7 +79,20 @@ func (c *Context) CloneWith(article, sourceArticle *db.Article, pathParams PathP
 	clone.OnlyModules = c.OnlyModules
 	clone.Draft = c.Draft
 	clone.Preview = c.Preview
+	clone.claimed = c.claimed
 	return clone
+}
+
+// Nested renders share one set of claims.
+func (c *Context) Claim(key string) bool {
+	if c.claimed == nil {
+		c.claimed = map[string]bool{}
+	}
+	if c.claimed[key] {
+		return false
+	}
+	c.claimed[key] = true
+	return true
 }
 
 // Merge folds a nested render back. ComputedStyles accumulates; the rest is

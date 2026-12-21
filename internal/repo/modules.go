@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
@@ -528,6 +529,32 @@ func (m moduleData) ChatRoomByName(name string) (*db.ChatRoom, error) {
 
 func (m moduleData) SiteRoles() ([]db.RoleChoice, error) {
 	return m.repo.db.AllRoles(m.repo.ctx, m.repo.siteID())
+}
+
+// The poll is credited to whoever last saved the page source, since rendering
+// runs for a viewer and not for the editor who wrote the poll.
+func (m moduleData) MayStartPoll(article *db.Article) (bool, error) {
+	editorID, err := m.repo.db.LastSourceEditor(m.repo.ctx, article.ID)
+	if err != nil || editorID == nil {
+		return false, err
+	}
+	editor, err := m.repo.db.UserByID(m.repo.ctx, *editorID)
+	if errors.Is(err, db.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	p := NewPerms(m.repo.ctx, m.repo.db)
+	subject, err := p.Subject(editor, time.Now())
+	if err != nil {
+		return false, err
+	}
+	object, err := p.Article(article, editor)
+	if err != nil {
+		return false, err
+	}
+	return perms.Resolve(subject, object).Has(perms.ManagePolls), nil
 }
 
 func (m moduleData) SavePoll(p *db.Poll) error {

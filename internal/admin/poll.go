@@ -24,7 +24,7 @@ func init() {
 var (
 	pollResults = []string{"voted", "always", "closed"}
 	pollVoters  = []string{"hidden", "staff", "shown"}
-	pollDone    = []string{"saved", "closed", "reopened", "released", "cleared"}
+	pollDone    = []string{"saved", "closed", "reopened", "released", "cleared", "approved"}
 )
 
 type pollOptionRow struct {
@@ -54,6 +54,18 @@ func (h *Handler) polls(w http.ResponseWriter, r *http.Request, loc *i18n.Locali
 	now := time.Now()
 
 	if rest == "" {
+		if r.Method == http.MethodPost {
+			if !h.verified(w, r) {
+				return nil
+			}
+			on := r.PostFormValue("polls_by_members") != ""
+			if err := h.deps.DB.SetPollsByMembers(ctx, siteID(ctx), on); err != nil {
+				return err
+			}
+			h.note(r, db.AdminChanged, pollSlug, "", loc.T("admin.f-polls-by-members"))
+			redirect(w, Prefix+pollSlug+"/?done=saved")
+			return nil
+		}
 		page := max(atoi(r.URL.Query().Get("page")), 1)
 		found, total, err := h.deps.DB.SitePolls(ctx, siteID(ctx), perPage, (page-1)*perPage)
 		if err != nil {
@@ -63,13 +75,17 @@ func (h *Handler) polls(w http.ResponseWriter, r *http.Request, loc *i18n.Locali
 		for i := range found {
 			states[i] = pollState(&found[i].Poll, now)
 		}
+		current := site.FromContext(ctx)
 		return h.page(w, r, loc, loc.T("admin.polls"), "poll_list.html", map[string]any{
-			"Polls":  found,
-			"States": states,
-			"Base":   Prefix + pollSlug + "/",
-			"Page":   page,
-			"Pages":  (total + perPage - 1) / perPage,
-			"Total":  total,
+			"ByMembers": current == nil || current.PollsByMembers,
+			"Saved":     r.URL.Query().Get("done") == "saved",
+			"CSRF":      csrf.Issue(w, r),
+			"Polls":     found,
+			"States":    states,
+			"Base":      Prefix + pollSlug + "/",
+			"Page":      page,
+			"Pages":     (total + perPage - 1) / perPage,
+			"Total":     total,
 		})
 	}
 
@@ -139,6 +155,12 @@ func (h *Handler) polls(w http.ResponseWriter, r *http.Request, loc *i18n.Locali
 			}
 			h.noteID(r, db.AdminChanged, pollSlug, p.ID, label)
 			done = "reopened"
+		case "approve":
+			if err := h.deps.DB.ApprovePoll(ctx, siteID(ctx), p.ID); err != nil {
+				return err
+			}
+			h.noteID(r, db.AdminChanged, pollSlug, p.ID, label)
+			done = "approved"
 		case "release":
 			if err := h.deps.DB.ReleasePoll(ctx, siteID(ctx), p.ID); err != nil {
 				return err
