@@ -92,6 +92,7 @@
     <div class="widget-title"><i class="fas fa-user"></i><h5>{{t "admin.site-accounts"}}</h5></div>
     <div class="widget-content">
       {{template "row_check" dict "n" "signup_open" "k" "admin.f-signup-open" "l" "admin.l-signup-open" "v" .Site.SignupOpen "h" "admin.h-signup-open"}}
+      {{template "row_check" dict "n" "signup_claim_only" "k" "admin.f-signup-claim-only" "l" "admin.l-signup-claim-only" "v" .Site.ClaimOnly "h" "admin.h-signup-claim-only"}}
       <div class="control-group">
         <label class="control-label" for="id_email_policy">{{t "admin.f-email-policy"}}</label>
         <div class="controls">

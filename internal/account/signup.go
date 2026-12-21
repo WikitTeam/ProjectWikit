@@ -191,6 +191,10 @@ func (h *SignupHandler) register(w http.ResponseWriter, r *http.Request, loc *i1
 		return false, err
 	}
 	form.IsWikidot = claiming != nil
+	if current.ClaimOnly && (claiming == nil || claiming.IsActive) {
+		form.Error = loc.T("signup.error-claim-only")
+		return false, nil
+	}
 
 	if plain != r.PostFormValue("password_confirm") {
 		form.Error = loc.T("signup.error-password-mismatch")

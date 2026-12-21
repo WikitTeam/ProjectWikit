@@ -29,6 +29,7 @@ type Site struct {
 	PasswordHelp  string
 	Welcome       string
 	SignupOpen    bool
+	ClaimOnly     bool
 
 	MembershipPasswordEnabled bool
 	MembershipPassword        string
@@ -54,7 +55,7 @@ SELECT id, slug, title, headline, domain, media_domain, home_page, COALESCE(icon
        system_theme_id, COALESCE(auth_icon, ''), footer_license, signup_notice, password_help, welcome_message, signup_open,
        membership_password_enabled, membership_password, membership_password_role_id, application_role_id,
        default_role_id, verified_role_id, email_policy, language, time_zone, language_follows_visitor,
-       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice
+       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice, signup_claim_only
 FROM web_site
 WHERE lower(domain) = $1 OR lower(media_domain) = $1
 ORDER BY id
@@ -67,7 +68,7 @@ func scanSite(row pgx.Row, s *Site) error {
 		&s.AuthIcon, &s.FooterLicense, &s.SignupNotice, &s.PasswordHelp, &s.Welcome, &s.SignupOpen,
 		&s.MembershipPasswordEnabled, &s.MembershipPassword, &s.MembershipPasswordRoleID, &s.ApplicationRoleID,
 		&s.DefaultRoleID, &s.VerifiedRoleID, &s.EmailPolicy, &s.Language, &s.TimeZone, &s.LanguageFollowsVisitor,
-		&s.SelfVotesForbidden, &s.EditForbiddenHint, &s.DeletionNoticeEnabled, &s.DeletionNotice)
+		&s.SelfVotesForbidden, &s.EditForbiddenHint, &s.DeletionNoticeEnabled, &s.DeletionNotice, &s.ClaimOnly)
 	// Sites saved, or restored from a backup, before the sign-up policy folded
 	// into the required one still carry its old value.
 	if s.EmailPolicy != EmailOptional {
@@ -81,7 +82,7 @@ SELECT id, slug, title, headline, domain, media_domain, home_page, COALESCE(icon
        system_theme_id, COALESCE(auth_icon, ''), footer_license, signup_notice, password_help, welcome_message, signup_open,
        membership_password_enabled, membership_password, membership_password_role_id, application_role_id,
        default_role_id, verified_role_id, email_policy, language, time_zone, language_follows_visitor,
-       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice
+       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice, signup_claim_only
 FROM web_site
 WHERE slug = $1`)
 
@@ -92,7 +93,7 @@ SELECT id, slug, title, headline, domain, media_domain, home_page, COALESCE(icon
        system_theme_id, COALESCE(auth_icon, ''), footer_license, signup_notice, password_help, welcome_message, signup_open,
        membership_password_enabled, membership_password, membership_password_role_id, application_role_id,
        default_role_id, verified_role_id, email_policy, language, time_zone, language_follows_visitor,
-       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice
+       self_votes_forbidden, edit_forbidden_hint, deletion_notice_enabled, deletion_notice, signup_claim_only
 FROM web_site
 ORDER BY id`)
 

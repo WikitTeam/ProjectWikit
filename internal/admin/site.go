@@ -109,6 +109,7 @@ func (h *Handler) saveSite(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	next.PasswordHelp = r.PostFormValue("password_help")
 	next.Welcome = r.PostFormValue("welcome_message")
 	next.SignupOpen = r.PostFormValue("signup_open") != ""
+	next.ClaimOnly = r.PostFormValue("signup_claim_only") != ""
 	next.EmailPolicy = r.PostFormValue("email_policy")
 	next.Language = r.PostFormValue("language")
 	next.LanguageFollowsVisitor = r.PostFormValue("language_follows_visitor") != ""
