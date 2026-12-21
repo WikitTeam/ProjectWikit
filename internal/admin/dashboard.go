@@ -14,6 +14,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
 	"github.com/WikitTeam/ProjectWikit/internal/quota"
+	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
 )
 
@@ -182,7 +183,11 @@ func (h *Handler) queue(ctx context.Context, loc *i18n.Localizer, granted perms.
 }
 
 func (h *Handler) recentChanges(ctx context.Context, loc *i18n.Localizer) ([]changeRow, error) {
-	found, err := h.deps.DB.SiteChanges(ctx, db.SiteChangeFilter{SiteID: siteID(ctx)}, 0, dashboardRows)
+	hidden, err := repo.HiddenCategories(ctx, h.deps.DB, auth.FromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	found, err := h.deps.DB.SiteChanges(ctx, db.SiteChangeFilter{SiteID: siteID(ctx), Hidden: hidden}, 0, dashboardRows)
 	if err != nil {
 		return nil, err
 	}

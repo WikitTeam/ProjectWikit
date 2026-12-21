@@ -135,7 +135,8 @@ body.admin .system-content .content .table td.pick input { width: auto; margin: 
   padding: 14px 0; border-bottom: 1px solid var(--rule);
 }
 .admin-shell .batch-revert { display: flex; align-items: center; gap: 8px; }
-body.admin .system-content .content .batch-revert input { width: 72px; }
+body.admin .system-content .content .batch-revert input[type=number] { width: 72px; }
+.admin-shell .batch-revert .hint { white-space: nowrap; }
 .admin-shell .table .num { text-align: right; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 .admin-shell .table .num.zero { color: var(--muted); }
 .admin-shell .pre {

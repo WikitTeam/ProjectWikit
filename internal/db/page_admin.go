@@ -26,24 +26,25 @@ const adminPageWhere = `
 WHERE ($1 = '' OR a.name ILIKE '%' || $1 || '%' OR a.title ILIKE '%' || $1 || '%')
 	AND ($2 = '' OR a.category = $2)
 	AND a.site_id = $3
-	AND ($4 = 0 OR EXISTS (SELECT 1 FROM web_article_tags t WHERE t.article_id = a.id AND t.tag_id = $4))`
+	AND ($4 = 0 OR EXISTS (SELECT 1 FROM web_article_tags t WHERE t.article_id = a.id AND t.tag_id = $4))
+	AND NOT (a.category = ANY(coalesce($5::text[], '{}')))`
 
 var qAdminPages = register("AdminPages", `
 SELECT a.id, a.category, a.name, coalesce(a.title, ''), a.updated_at,
 	(SELECT count(*) FROM web_articlelogentry l WHERE l.article_id = a.id)
 FROM web_article a`+adminPageWhere+`
 ORDER BY a.updated_at DESC, a.id DESC
-LIMIT $5 OFFSET $6`)
+LIMIT $6 OFFSET $7`)
 
 var qAdminPageCount = register("AdminPageCount", `
 SELECT count(*) FROM web_article a`+adminPageWhere)
 
-func (d *DB) AdminPages(ctx context.Context, siteID int64, query, category string, tagID int64, limit, offset int) ([]AdminPageRow, int, error) {
+func (d *DB) AdminPages(ctx context.Context, siteID int64, query, category string, tagID int64, hidden []string, limit, offset int) ([]AdminPageRow, int, error) {
 	var total int
-	if err := d.pool.QueryRow(ctx, qAdminPageCount, query, category, siteID, tagID).Scan(&total); err != nil {
+	if err := d.pool.QueryRow(ctx, qAdminPageCount, query, category, siteID, tagID, hidden).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count pages: %w", err)
 	}
-	rows, err := d.pool.Query(ctx, qAdminPages, query, category, siteID, tagID, limit, offset)
+	rows, err := d.pool.Query(ctx, qAdminPages, query, category, siteID, tagID, hidden, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list pages: %w", err)
 	}
@@ -61,15 +62,17 @@ func (d *DB) AdminPages(ctx context.Context, siteID int64, query, category strin
 }
 
 var qAdminPageCategories = register("AdminPageCategories", `
-SELECT category, count(*) FROM web_article WHERE site_id = $1 GROUP BY category ORDER BY category`)
+SELECT category, count(*) FROM web_article
+WHERE site_id = $1 AND NOT (category = ANY(coalesce($2::text[], '{}')))
+GROUP BY category ORDER BY category`)
 
 type PageCategoryCount struct {
 	Category string
 	Pages    int
 }
 
-func (d *DB) AdminPageCategories(ctx context.Context, siteID int64) ([]PageCategoryCount, error) {
-	rows, err := d.pool.Query(ctx, qAdminPageCategories, siteID)
+func (d *DB) AdminPageCategories(ctx context.Context, siteID int64, hidden []string) ([]PageCategoryCount, error) {
+	rows, err := d.pool.Query(ctx, qAdminPageCategories, siteID, hidden)
 	if err != nil {
 		return nil, fmt.Errorf("list page categories: %w", err)
 	}

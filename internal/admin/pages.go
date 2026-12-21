@@ -6,13 +6,17 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/WikitTeam/ProjectWikit/internal/auth"
 	"github.com/WikitTeam/ProjectWikit/internal/csrf"
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
+	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/webapi"
 )
 
@@ -24,10 +28,12 @@ const (
 	pageActionRename = "rename"
 	pageActionIndex  = "index"
 	pageActionHide   = "noindex"
+	pageActionLock   = "lock"
+	pageActionUnlock = "unlock"
 )
 
 func init() {
-	register(screen{slug: pageSlug, label: "admin.pages", need: perms.EditArticles, serve: (*Handler).pages})
+	register(screen{slug: pageSlug, label: "admin.pages", need: perms.ManagePages, serve: (*Handler).pages})
 }
 
 func (h *Handler) pages(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) error {
@@ -71,11 +77,15 @@ func (h *Handler) pageList(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if tag != nil {
 		tagID = tag.ID
 	}
-	found, total, err := h.deps.DB.AdminPages(ctx, siteID(ctx), query, category, tagID, perPage, (page-1)*perPage)
+	hidden, err := repo.HiddenCategories(ctx, h.deps.DB, auth.FromContext(ctx))
 	if err != nil {
 		return err
 	}
-	categories, err := h.deps.DB.AdminPageCategories(ctx, siteID(ctx))
+	found, total, err := h.deps.DB.AdminPages(ctx, siteID(ctx), query, category, tagID, hidden, perPage, (page-1)*perPage)
+	if err != nil {
+		return err
+	}
+	categories, err := h.deps.DB.AdminPageCategories(ctx, siteID(ctx), hidden)
 	if err != nil {
 		return err
 	}
@@ -98,7 +108,7 @@ func (h *Handler) pageList(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 
 func (h *Handler) pageForm(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, id int64, problem string) error {
 	ctx := r.Context()
-	article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
+	article, err := h.visibleArticle(r, id)
 	if errors.Is(err, db.ErrNotFound) {
 		notFound(w)
 		return nil
@@ -136,8 +146,7 @@ func (h *Handler) savePage(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 	if !h.verified(w, r) {
 		return nil
 	}
-	ctx := r.Context()
-	article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
+	article, err := h.visibleArticle(r, id)
 	if errors.Is(err, db.ErrNotFound) {
 		notFound(w)
 		return nil
@@ -183,7 +192,6 @@ func (h *Handler) pageBatch(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 	if !h.verified(w, r) {
 		return nil
 	}
-	ctx := r.Context()
 	action := r.PostFormValue("action")
 	steps := atoi(r.PostFormValue("steps"))
 	if action == pageActionRevert && steps < 1 {
@@ -196,7 +204,7 @@ func (h *Handler) pageBatch(w http.ResponseWriter, r *http.Request, loc *i18n.Lo
 		if err != nil {
 			continue
 		}
-		article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
+		article, err := h.visibleArticle(r, id)
 		if errors.Is(err, db.ErrNotFound) {
 			continue
 		}
@@ -253,8 +261,26 @@ func (h *Handler) applyOne(r *http.Request, loc *i18n.Localizer, one db.AdminPag
 		return ""
 	case pageActionIndex, pageActionHide:
 		ctx := r.Context()
+		allowed, err := h.mayOnPage(r, one.ID, perms.EditArticles)
+		if err != nil {
+			return err.Error()
+		}
+		if !allowed {
+			return loc.T("api-forbidden")
+		}
 		if err := h.deps.DB.SetArticleIndexed(ctx, siteID(ctx), one.ID, action == pageActionIndex); err != nil {
 			return err.Error()
+		}
+		h.noteID(r, db.AdminChanged, pageSlug, one.ID, one.FullName())
+		return ""
+	case pageActionLock, pageActionUnlock:
+		status, answer, err := h.callArticle(r, http.MethodPut, one.FullName(), "",
+			map[string]any{"pageId": one.FullName(), "locked": action == pageActionLock})
+		if err != nil {
+			return err.Error()
+		}
+		if status != http.StatusOK {
+			return apiProblem(loc, answer)
 		}
 		h.noteID(r, db.AdminChanged, pageSlug, one.ID, one.FullName())
 		return ""
@@ -278,6 +304,43 @@ func (h *Handler) applyOne(r *http.Request, loc *i18n.Localizer, one db.AdminPag
 		return ""
 	}
 	return loc.T("admin.page-bad-action")
+}
+
+// Opening the screen does not open every page on it. A category hidden from
+// this account stays hidden here too.
+func (h *Handler) visibleArticle(r *http.Request, id int64) (*db.Article, error) {
+	ctx := r.Context()
+	article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
+	if err != nil {
+		return nil, err
+	}
+	hidden, err := repo.HiddenCategories(ctx, h.deps.DB, auth.FromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	if slices.Contains(hidden, article.Category) {
+		return nil, db.ErrNotFound
+	}
+	return article, nil
+}
+
+func (h *Handler) mayOnPage(r *http.Request, id int64, need string) (bool, error) {
+	ctx := r.Context()
+	article, err := h.deps.DB.ArticleByID(ctx, siteID(ctx), id)
+	if err != nil {
+		return false, err
+	}
+	user := auth.FromContext(ctx)
+	resolver := repo.NewPerms(ctx, h.deps.DB)
+	subject, err := resolver.Subject(user, time.Now())
+	if err != nil {
+		return false, err
+	}
+	object, err := resolver.Article(article, user)
+	if err != nil {
+		return false, err
+	}
+	return perms.Resolve(subject, object).Has(need), nil
 }
 
 func (h *Handler) revertTarget(r *http.Request, id int64, steps int) (int, error) {

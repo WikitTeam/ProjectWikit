@@ -56,6 +56,7 @@ var Catalog = []Group{
 		"manage_users",
 		"manage_roles",
 		"manage_site",
+		"manage_pages",
 		"view_actions_log",
 		"manage_categories",
 		"manage_tags",
