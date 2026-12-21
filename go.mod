@@ -7,7 +7,7 @@ require (
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/extism/go-sdk v1.7.1
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/tdewolff/minify/v2 v2.25.0
 	github.com/tetratelabs/wazero v1.12.0
