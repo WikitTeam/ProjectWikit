@@ -186,11 +186,12 @@ func (h *Handler) invites(w http.ResponseWriter, r *http.Request, loc *i18n.Loca
 		return err
 	}
 	return h.page(w, r, loc, loc.T("admin.invites"), "invite_list.html", map[string]any{
-		"Invites": found,
-		"Page":    page,
-		"Pages":   (total + perPage - 1) / perPage,
-		"Total":   total,
-		"CSRF":    csrf.Issue(w, r),
-		"Action":  Prefix + inviteSlug + "/",
+		"Invites":  found,
+		"SeeEmail": seesSensitive(ctx),
+		"Page":     page,
+		"Pages":    (total + perPage - 1) / perPage,
+		"Total":    total,
+		"CSRF":     csrf.Issue(w, r),
+		"Action":   Prefix + inviteSlug + "/",
 	})
 }

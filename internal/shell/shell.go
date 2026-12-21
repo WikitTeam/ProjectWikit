@@ -501,7 +501,9 @@ type Reset struct {
 
 type Accept struct {
 	Username  string
+	Email     string
 	IsWikidot bool
+	Sent      bool
 	CSRF      string
 	Error     string
 	Fatal     bool

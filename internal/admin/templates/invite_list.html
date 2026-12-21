@@ -14,7 +14,7 @@
     {{range .Invites}}
     <tr>
       <td>{{enum "admin.invite-kind-" .Kind}}</td>
-      <td>{{if .Email}}{{esc .Email}}{{else if .WikidotUsername}}{{esc .WikidotUsername}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
+      <td>{{if and .Email (eq .Delivery "email")}}{{esc .Email}}{{else if and .Email $.SeeEmail}}{{esc .Email}} {{template "super_only"}}{{else if .WikidotUsername}}{{esc .WikidotUsername}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
       <td class="stamp">{{when .CreatedAt}}</td>
       <td>{{if .ActivatedAt}}<span class="printuser">{{esc .ActivatedUsername}}</span>{{else}}<span class="state pending">{{t "admin.invite-open"}}</span>{{end}}</td>
       <td class="right">

@@ -233,11 +233,12 @@ func (d *DB) MarkTokenUsed(ctx context.Context, token string, caseSensitive bool
 
 var qActivateInviteLink = register("ActivateInviteLink", `
 UPDATE web_invitelink
-SET activated_at = $2, activated_username = $3
+SET activated_at = $2, activated_username = $3,
+	email = CASE WHEN email = '' THEN $4 ELSE email END
 WHERE token = $1 AND activated_at IS NULL`)
 
-func (d *DB) ActivateInviteLink(ctx context.Context, token, username string, at time.Time) error {
-	if _, err := d.pool.Exec(ctx, qActivateInviteLink, token, at, username); err != nil {
+func (d *DB) ActivateInviteLink(ctx context.Context, token, username, email string, at time.Time) error {
+	if _, err := d.pool.Exec(ctx, qActivateInviteLink, token, at, username, email); err != nil {
 		return fmt.Errorf("mark invite link used: %w", err)
 	}
 	return nil

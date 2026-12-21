@@ -71,6 +71,15 @@ func (h *AcceptHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case invited.Type == db.UserTypeWikidot:
 		form.IsWikidot, form.Username = true, invited.WikidotUsername
 	}
+	if invited != nil {
+		state, err := h.deps.DB.AccountEmail(ctx, invited.ID)
+		if err != nil {
+			h.deps.logger().Error("read invitation", "err", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		form.Email = state.Email
+	}
 
 	if r.Method == http.MethodPost && !form.Fatal {
 		if err := csrf.Verify(r, []string{current.Domain}); err != nil {
@@ -81,7 +90,7 @@ func (h *AcceptHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return
 		}
-		done, err := h.accept(w, r, loc, invited, secret, &form)
+		done, err := h.accept(w, r, loc, current, invited, secret, &form)
 		if err != nil {
 			h.deps.logger().Error("accept invitation", "user", invited.ID, "err", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -89,6 +98,10 @@ func (h *AcceptHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if done {
 			redirect(w, homePath, http.StatusFound)
+			return
+		}
+		if form.Sent {
+			redirect(w, SignupPendingPath, http.StatusSeeOther)
 			return
 		}
 	}
@@ -139,9 +152,23 @@ func (h *AcceptHandler) invited(r *http.Request, uid, secret string) (*db.User, 
 }
 
 func (h *AcceptHandler) accept(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer,
-	invited *db.User, secret string, form *shell.Accept) (bool, error) {
+	current *db.Site, invited *db.User, secret string, form *shell.Accept) (bool, error) {
 
 	ctx := r.Context()
+	form.Email = lower(r.PostFormValue("email"))
+	if !plausibleEmail(form.Email) {
+		form.Error = loc.T("signup.error-email-invalid")
+		return false, nil
+	}
+	held, err := h.deps.DB.VerifiedEmailTaken(ctx, form.Email, invited.ID)
+	if err != nil {
+		return false, err
+	}
+	if held {
+		form.Error = loc.T("signup.error-email-taken")
+		return false, nil
+	}
+
 	name := invited.WikidotUsername
 	display := (*string)(nil)
 	if invited.Type != db.UserTypeWikidot {
@@ -198,10 +225,13 @@ func (h *AcceptHandler) accept(w http.ResponseWriter, r *http.Request, loc *i18n
 	if err := h.deps.DB.ActivateUser(ctx, invited.ID, name, display, hash); err != nil {
 		return false, err
 	}
+	if err := h.deps.DB.SetEmail(ctx, invited.ID, form.Email); err != nil {
+		return false, err
+	}
 	if err := h.deps.DB.MarkTokenUsed(ctx, secret, true); err != nil {
 		return false, err
 	}
-	if err := h.deps.DB.ActivateInviteLink(ctx, secret, name, time.Now()); err != nil {
+	if err := h.deps.DB.ActivateInviteLink(ctx, secret, name, form.Email, time.Now()); err != nil {
 		return false, err
 	}
 	if err := h.deps.welcome(ctx, invited.ID); err != nil {
@@ -210,6 +240,14 @@ func (h *AcceptHandler) accept(w http.ResponseWriter, r *http.Request, loc *i18n
 	user, err := h.deps.DB.UserByID(ctx, invited.ID)
 	if err != nil {
 		return false, err
+	}
+	if err := h.deps.sendVerification(r, loc, user, db.AccountEmail{Email: form.Email}); err != nil {
+		return false, err
+	}
+	if current.EmailPolicy == db.EmailRequired {
+		h.deps.awaitVerification(w, r, user.ID, form.Email)
+		form.Sent = true
+		return false, nil
 	}
 	return true, h.deps.signIn(ctx, w, r, user)
 }

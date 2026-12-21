@@ -18,6 +18,12 @@
                 </div>
                 <div class="text-input">
                     <span class="icon begin">
+                        <i class="fas fa-envelope"></i>
+                    </span>
+                    <input type="email" placeholder="{{.T "signup.email"}}" name="email" value="{{esc .Email}}" autocomplete="email" maxlength="254" required id="id_email">
+                </div>
+                <div class="text-input">
+                    <span class="icon begin">
                         <i class="fas fa-lock"></i>
                     </span>
                     <input type="password" placeholder="{{.T "accept.password"}}" name="password" autocomplete="current-password" required id="id_password">

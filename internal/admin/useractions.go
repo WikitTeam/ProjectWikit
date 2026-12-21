@@ -156,28 +156,19 @@ func (h *Handler) inviteLink(w http.ResponseWriter, r *http.Request, loc *i18n.L
 
 func (h *Handler) saveInviteLink(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) error {
 	ctx := r.Context()
-	email := strings.TrimSpace(r.PostFormValue("email"))
-	if email == "" {
-		return h.inviteLink(w, r, loc, loc.T("admin.invite-no-email"), "")
-	}
-	if _, err := h.deps.DB.UserByEmail(ctx, email); err == nil {
-		return h.inviteLink(w, r, loc, loc.T("admin.invite-email-taken"), "")
-	} else if !errors.Is(err, db.ErrNotFound) {
-		return err
-	}
 	now := time.Now()
-	id, err := h.deps.DB.CreateInvitedUser(ctx, email, now)
+	id, err := h.deps.DB.CreateInvitedUser(ctx, "", now)
 	if err != nil {
 		return err
 	}
 	if err := h.grantPicked(r, id); err != nil {
 		return err
 	}
-	link, err := h.mintLink(w, r, inviteKindRegister, id, email, "", now)
+	link, err := h.mintLink(w, r, inviteKindRegister, id, "", "", now)
 	if err != nil {
 		return err
 	}
-	h.noteID(r, db.AdminCreated, inviteSlug, id, email)
+	h.noteID(r, db.AdminCreated, inviteSlug, id, "#"+strconv.FormatInt(id, 10))
 	return h.inviteLink(w, r, loc, "", link)
 }
 
