@@ -38,6 +38,41 @@ func TestParsePollClose(t *testing.T) {
 	}
 }
 
+func TestParsePollOpen(t *testing.T) {
+	zone := time.FixedZone("x", 9*3600)
+	at, ok := parsePollOpen("2027-01-31", zone)
+	if !ok || !at.Equal(time.Date(2027, 1, 31, 0, 0, 0, 0, zone)) {
+		t.Errorf("parsePollOpen(date) = %v, %v, want start of that day", at, ok)
+	}
+	at, ok = parsePollOpen("2027-01-31 18:30", zone)
+	if !ok || !at.Equal(time.Date(2027, 1, 31, 18, 30, 0, 0, zone)) {
+		t.Errorf("parsePollOpen(datetime) = %v, %v, want 18:30", at, ok)
+	}
+}
+
+func TestParsePollTimeZone(t *testing.T) {
+	site := time.FixedZone("site", 9*3600)
+	cases := map[string]time.Time{
+		"2027-01-31 18:30 UTC+8":    time.Date(2027, 1, 31, 18, 30, 0, 0, time.FixedZone("", 8*3600)),
+		"2027-01-31 18:30 +08:00":   time.Date(2027, 1, 31, 18, 30, 0, 0, time.FixedZone("", 8*3600)),
+		"2027-01-31 18:30 UTC-5:30": time.Date(2027, 1, 31, 18, 30, 0, 0, time.FixedZone("", -(5*3600+30*60))),
+		"2027-01-31 18:30 utc":      time.Date(2027, 1, 31, 18, 30, 0, 0, time.UTC),
+		"2027-01-31 UTC+8":          time.Date(2027, 1, 31, 0, 0, 0, 0, time.FixedZone("", 8*3600)),
+		"2027-01-31":                time.Date(2027, 1, 31, 0, 0, 0, 0, site),
+	}
+	for raw, want := range cases {
+		got, ok := parsePollOpen(raw, site)
+		if !ok || !got.Equal(want) {
+			t.Errorf("parsePollOpen(%q) = %v, %v, want %v", raw, got, ok, want)
+		}
+	}
+	for _, raw := range []string{"2027-01-31 18:30 UTC+15", "2027-01-31 18:30 UTC+8:75", "2027-01-31 18:30 Mars"} {
+		if _, ok := parsePollOpen(raw, site); ok {
+			t.Errorf("parsePollOpen(%q) ok = true, want false", raw)
+		}
+	}
+}
+
 func TestPollDefinition(t *testing.T) {
 	body := "Q?\n* A\n* B\n* C\n"
 	p, _, err := pollDefinition(module.Env{}, map[string]string{"name": "q1", "choices": "2", "results": "always", "voters": "shown"}, body)
@@ -70,6 +105,8 @@ func TestPollDefinitionRejects(t *testing.T) {
 		"bad closes":   {map[string]string{"name": "q", "closes": "soon"}, "* A\n* B", "poll-bad-params"},
 		"bad voters":   {map[string]string{"name": "q", "voters": "all"}, "* A\n* B", "poll-bad-params"},
 		"zero choices": {map[string]string{"name": "q", "choices": "0"}, "* A\n* B", "poll-bad-params"},
+		"bad opens":    {map[string]string{"name": "q", "opens": "soon"}, "* A\n* B", "poll-bad-params"},
+		"late opens":   {map[string]string{"name": "q", "opens": "2027-02-01", "closes": "2027-01-31"}, "* A\n* B", "poll-bad-params"},
 	}
 	for name, c := range cases {
 		_, _, err := pollDefinition(module.Env{}, c.params, c.body)

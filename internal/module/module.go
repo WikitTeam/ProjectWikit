@@ -156,6 +156,7 @@ type Data interface {
 	Subject(user *db.User) (perms.Subject, error)
 	ChatRoomByName(name string) (*db.ChatRoom, error)
 	SavePoll(p *db.Poll) error
+	SiteRoles() ([]db.RoleChoice, error)
 	PollByName(articleID int64, name string) (*db.Poll, error)
 	PollCounts(pollID int64) ([]db.PollCount, int, error)
 	PollChoices(pollID, userID int64) ([]string, error)

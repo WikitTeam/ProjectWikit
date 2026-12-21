@@ -18,7 +18,9 @@ interface PollState {
   name: string
   options: PollOption[]
   maxChoices: number
+  opensAt: number | null
   closesAt: number | null
+  roles: string[]
   closed: boolean
   results: string
   resultsVisible: boolean
@@ -35,6 +37,7 @@ interface Props {
   questionHTML: string
   preview: boolean
   votersKept: boolean
+  rulesKept: boolean
 }
 
 const Root = styled.div`
@@ -136,7 +139,7 @@ function percent(votes: number, total: number): number {
   return total > 0 ? Math.round((votes / total) * 100) : 0
 }
 
-const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, votersKept }) => {
+const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, votersKept, rulesKept }) => {
   const [state, setState] = useState<PollState>()
   const [picked, setPicked] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
@@ -189,6 +192,8 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
         return t('poll.unverified')
       case 'forbidden':
         return t('poll.forbidden')
+      case 'role':
+        return t('poll.role-only')
       default:
         return null
     }
@@ -224,9 +229,7 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
               <div className="w-poll-row-head">
                 <span className="w-poll-row-text">{option.text}</span>
                 {option.votes !== undefined && (
-                  <span className="w-poll-count">
-                    {t('poll.count', { count: option.votes, percent: percent(option.votes, total) })}
-                  </span>
+                  <span className="w-poll-count">{t('poll.count', { count: option.votes, percent: percent(option.votes, total) })}</span>
                 )}
               </div>
               {option.votes !== undefined && (
@@ -247,20 +250,30 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
         <span className="w-poll-meta">
           {preview && t('poll.preview')}
           {state && t('poll.voters', { count: state.voters })}
+          {state?.opensAt && state.reason === 'notopen' && ' '}
+          {state?.opensAt && state.reason === 'notopen' && t('poll.opens', { when: formatDate(new Date(state.opensAt)) })}
           {state?.closesAt && ' '}
           {state?.closesAt && (state.closed ? t('poll.closed') : t('poll.closes', { when: formatDate(new Date(state.closesAt)) }))}
         </span>
         {hiddenText() && <span className="w-poll-meta">{hiddenText()}</span>}
+        {state && state.roles.length > 0 && (
+          <span className="w-poll-meta">{t('poll.roles', { roles: state.roles.join(t('poll.roles-separator')) })}</span>
+        )}
         {votersKept && <span className="w-poll-meta">{t('poll.voters-kept')}</span>}
+        {rulesKept && <span className="w-poll-meta">{t('poll.rules-kept')}</span>}
         {reasonText() && <span>{reasonText()}</span>}
         {state && (
           <span className="w-poll-actions">
             {choosing && editing && <input type="button" className="btn" value={t('poll.cancel')} disabled={busy} onClick={() => apply(state)} />}
-            {choosing && state.voted && (
-              <input type="button" className="btn" value={t('poll.retract')} disabled={busy} onClick={() => submit([])} />
-            )}
+            {choosing && state.voted && <input type="button" className="btn" value={t('poll.retract')} disabled={busy} onClick={() => submit([])} />}
             {choosing && (
-              <input type="button" className="btn btn-primary" value={t('poll.vote')} disabled={busy || picked.length === 0} onClick={() => submit(picked)} />
+              <input
+                type="button"
+                className="btn btn-primary"
+                value={t('poll.vote')}
+                disabled={busy || picked.length === 0}
+                onClick={() => submit(picked)}
+              />
             )}
             {!choosing && state.canVote && state.voted && (
               <input type="button" className="btn" value={t('poll.change')} onClick={() => setEditing(true)} />

@@ -526,6 +526,10 @@ func (m moduleData) ChatRoomByName(name string) (*db.ChatRoom, error) {
 	return m.repo.db.ChatRoomByName(m.repo.ctx, m.repo.siteID(), name)
 }
 
+func (m moduleData) SiteRoles() ([]db.RoleChoice, error) {
+	return m.repo.db.AllRoles(m.repo.ctx, m.repo.siteID())
+}
+
 func (m moduleData) SavePoll(p *db.Poll) error {
 	p.SiteID = m.repo.siteID()
 	return m.repo.db.SavePoll(m.repo.ctx, p, time.Now().UTC())

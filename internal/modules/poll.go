@@ -54,19 +54,55 @@ func parsePollBody(body string) pollSource {
 	return out
 }
 
-func parsePollClose(raw string, zone *time.Location) (*time.Time, bool) {
+var pollZone = regexp.MustCompile(`(?i)\s+(?:(?:UTC|GMT)\s*(?:([+-])(\d{1,2})(?::(\d{2}))?)?|([+-])(\d{1,2})(?::(\d{2}))?)$`)
+
+func parsePollTime(raw string, zone *time.Location, endOfDay bool) (*time.Time, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, true
 	}
+	if m := pollZone.FindStringSubmatch(raw); m != nil {
+		sign, hours, minutes := m[1], m[2], m[3]
+		if m[4] != "" {
+			sign, hours, minutes = m[4], m[5], m[6]
+		}
+		offset := 0
+		if hours != "" {
+			h, _ := strconv.Atoi(hours)
+			mins := 0
+			if minutes != "" {
+				mins, _ = strconv.Atoi(minutes)
+			}
+			if h > 14 || mins > 59 {
+				return nil, false
+			}
+			offset = h*3600 + mins*60
+			if sign == "-" {
+				offset = -offset
+			}
+		}
+		zone = time.FixedZone("", offset)
+		raw = strings.TrimSpace(raw[:len(raw)-len(m[0])])
+	}
 	if at, err := time.ParseInLocation("2006-01-02 15:04", raw, zone); err == nil {
 		return &at, true
 	}
-	if day, err := time.ParseInLocation("2006-01-02", raw, zone); err == nil {
-		end := day.AddDate(0, 0, 1).Add(-time.Second)
-		return &end, true
+	day, err := time.ParseInLocation("2006-01-02", raw, zone)
+	if err != nil {
+		return nil, false
 	}
-	return nil, false
+	if endOfDay {
+		day = day.AddDate(0, 0, 1).Add(-time.Second)
+	}
+	return &day, true
+}
+
+func parsePollOpen(raw string, zone *time.Location) (*time.Time, bool) {
+	return parsePollTime(raw, zone, false)
+}
+
+func parsePollClose(raw string, zone *time.Location) (*time.Time, bool) {
+	return parsePollTime(raw, zone, true)
 }
 
 func pollDefinition(env module.Env, params map[string]string, body string) (*db.Poll, string, error) {
@@ -105,6 +141,11 @@ func pollDefinition(env module.Env, params map[string]string, body string) (*db.
 		return bad("poll-bad-params")
 	}
 	p.ClosesAt = closes
+	opens, ok := parsePollOpen(params["opens"], siteZone(env))
+	if !ok || (opens != nil && closes != nil && !opens.Before(*closes)) {
+		return bad("poll-bad-params")
+	}
+	p.OpensAt = opens
 	switch results := strings.ToLower(strings.TrimSpace(params["results"])); results {
 	case "", pollResultsVote:
 	case pollResultsAll, pollResultsEnd:
@@ -130,8 +171,12 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 	if err != nil {
 		return "", err
 	}
+	if p.RoleIDs, err = pollRoles(env, params["roles"]); err != nil {
+		return "", err
+	}
 	saved := env.Page != nil && env.Page.Article != nil && !env.Page.Preview
 	wantVoters := p.ShowVoters
+	wantOpens, wantRoles := p.OpensAt, p.RoleIDs
 	if saved {
 		p.ArticleID = env.Page.Article.ID
 		if err := env.Data.SavePoll(p); err != nil {
@@ -162,12 +207,53 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 	if wantVoters && !p.ShowVoters {
 		b.WriteString(` data-voters-kept="true"`)
 	}
+	if !sameTime(wantOpens, p.OpensAt) || !slices.Equal(wantRoles, p.RoleIDs) {
+		b.WriteString(` data-rules-kept="true"`)
+	}
 	b.WriteString(`><div class="w-poll-question">` + questionHTML + `</div><ul class="w-poll-static">`)
 	for _, option := range p.Options {
 		b.WriteString(`<li>` + escape.HTML(option) + `</li>`)
 	}
 	b.WriteString(`</ul></div>`)
 	return b.String(), nil
+}
+
+func pollRoles(env module.Env, raw string) ([]int64, error) {
+	var names []string
+	for _, one := range strings.Split(raw, ",") {
+		if one = strings.TrimSpace(one); one != "" {
+			names = append(names, one)
+		}
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	all, err := env.Data.SiteRoles()
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for _, name := range names {
+		i := slices.IndexFunc(all, func(r db.RoleChoice) bool { return r.Slug == name })
+		if i < 0 {
+			i = slices.IndexFunc(all, func(r db.RoleChoice) bool {
+				return strings.EqualFold(r.Name, name) || strings.EqualFold(r.Slug, name)
+			})
+		}
+		if i < 0 {
+			return nil, &module.Error{Message: env.Text("poll-unknown-role", "role", name)}
+		}
+		ids = append(ids, all[i].ID)
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 func pollFor(env module.Env, params map[string]string) (*db.Poll, error) {
@@ -189,6 +275,9 @@ func pollMayVote(env module.Env, p *db.Poll, now time.Time) (bool, string, error
 	if pollClosed(p, now) {
 		return false, "closed", nil
 	}
+	if p.OpensAt != nil && now.Before(*p.OpensAt) {
+		return false, "notopen", nil
+	}
 	if env.User == nil {
 		return false, "login", nil
 	}
@@ -208,6 +297,11 @@ func pollMayVote(env module.Env, p *db.Poll, now time.Time) (bool, string, error
 	}
 	if !perms.Resolve(subject, object).Has(perms.ViewArticles) {
 		return false, "forbidden", nil
+	}
+	if len(p.RoleIDs) > 0 && !slices.ContainsFunc(subject.Roles, func(r perms.Role) bool {
+		return slices.Contains(p.RoleIDs, r.ID)
+	}) {
+		return false, "role", nil
 	}
 	return true, "", nil
 }
@@ -264,15 +358,37 @@ func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
 		}
 		options[i] = fields
 	}
-	var closes any
+	var closes, opens any
 	if p.ClosesAt != nil {
 		closes = p.ClosesAt.UnixMilli()
+	}
+	if p.OpensAt != nil {
+		opens = p.OpensAt.UnixMilli()
+	}
+	roles := wikijson.Array{}
+	if len(p.RoleIDs) > 0 {
+		all, err := env.Data.SiteRoles()
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range all {
+			if !slices.Contains(p.RoleIDs, r.ID) {
+				continue
+			}
+			if r.Name != "" {
+				roles = append(roles, r.Name)
+			} else {
+				roles = append(roles, r.Slug)
+			}
+		}
 	}
 	return wikijson.Object{
 		{Key: "name", Value: p.Name},
 		{Key: "options", Value: options},
 		{Key: "maxChoices", Value: p.MaxChoices},
+		{Key: "opensAt", Value: opens},
 		{Key: "closesAt", Value: closes},
+		{Key: "roles", Value: roles},
 		{Key: "closed", Value: closed},
 		{Key: "results", Value: p.Results},
 		{Key: "resultsVisible", Value: visible},
@@ -301,8 +417,11 @@ func pollVote(env module.Env, params map[string]string) (wikijson.Object, error)
 		return nil, err
 	}
 	if !may {
-		if reason == "closed" {
+		switch reason {
+		case "closed":
 			return nil, &module.Error{Message: env.Text("poll-closed")}
+		case "notopen":
+			return nil, &module.Error{Message: env.Text("poll-not-open")}
 		}
 		return nil, &module.Error{Message: env.Text("poll-forbidden")}
 	}

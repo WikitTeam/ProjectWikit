@@ -17,7 +17,9 @@ type Poll struct {
 	Question   string
 	Options    []string
 	MaxChoices int
+	OpensAt    *time.Time
 	ClosesAt   *time.Time
+	RoleIDs    []int64
 	Results    string
 	ShowVoters bool
 }
@@ -33,26 +35,33 @@ type PollVoter struct {
 }
 
 var qSavePoll = register("SavePoll", `
-INSERT INTO pwikit_poll AS p (site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO pwikit_poll AS p (site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, created_at,
+	opens_at, role_ids)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (article_id, name) DO UPDATE SET
 	question = EXCLUDED.question,
 	options = EXCLUDED.options,
 	max_choices = EXCLUDED.max_choices,
 	closes_at = EXCLUDED.closes_at,
 	results = EXCLUDED.results,
-	show_voters = EXCLUDED.show_voters AND (p.show_voters OR NOT EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id))
-WHERE (p.question, p.options, p.max_choices, p.closes_at, p.results, p.show_voters)
-	IS DISTINCT FROM (EXCLUDED.question, EXCLUDED.options, EXCLUDED.max_choices, EXCLUDED.closes_at, EXCLUDED.results, EXCLUDED.show_voters)
-RETURNING p.id, p.show_voters`)
+	show_voters = EXCLUDED.show_voters AND (p.show_voters OR NOT EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id)),
+	opens_at = CASE WHEN EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id) THEN p.opens_at ELSE EXCLUDED.opens_at END,
+	role_ids = CASE WHEN EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id) THEN p.role_ids ELSE EXCLUDED.role_ids END
+WHERE (p.question, p.options, p.max_choices, p.closes_at, p.results, p.show_voters, p.opens_at, p.role_ids)
+	IS DISTINCT FROM (EXCLUDED.question, EXCLUDED.options, EXCLUDED.max_choices, EXCLUDED.closes_at, EXCLUDED.results,
+		EXCLUDED.show_voters, EXCLUDED.opens_at, EXCLUDED.role_ids)
+RETURNING p.id, p.show_voters, p.opens_at, p.role_ids`)
 
 var qPollByName = register("PollByName", `
-SELECT id, site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters
+SELECT id, site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, opens_at, role_ids
 FROM pwikit_poll WHERE article_id = $1 AND name = $2`)
 
 func (d *DB) SavePoll(ctx context.Context, p *Poll, at time.Time) error {
+	if p.RoleIDs == nil {
+		p.RoleIDs = []int64{}
+	}
 	err := d.pool.QueryRow(ctx, qSavePoll, p.SiteID, p.ArticleID, p.Name, p.Question, p.Options,
-		p.MaxChoices, p.ClosesAt, p.Results, p.ShowVoters, at).Scan(&p.ID, &p.ShowVoters)
+		p.MaxChoices, p.ClosesAt, p.Results, p.ShowVoters, at, p.OpensAt, p.RoleIDs).Scan(&p.ID, &p.ShowVoters, &p.OpensAt, &p.RoleIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		found, err := d.PollByName(ctx, p.ArticleID, p.Name)
 		if err != nil {
@@ -70,7 +79,7 @@ func (d *DB) SavePoll(ctx context.Context, p *Poll, at time.Time) error {
 func (d *DB) PollByName(ctx context.Context, articleID int64, name string) (*Poll, error) {
 	var p Poll
 	err := d.pool.QueryRow(ctx, qPollByName, articleID, name).Scan(&p.ID, &p.SiteID, &p.ArticleID, &p.Name,
-		&p.Question, &p.Options, &p.MaxChoices, &p.ClosesAt, &p.Results, &p.ShowVoters)
+		&p.Question, &p.Options, &p.MaxChoices, &p.ClosesAt, &p.Results, &p.ShowVoters, &p.OpensAt, &p.RoleIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
