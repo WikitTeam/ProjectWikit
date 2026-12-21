@@ -85,8 +85,8 @@ func TestPollDefinition(t *testing.T) {
 	if p.Results != pollResultsAll {
 		t.Errorf("Results = %q, want %q", p.Results, pollResultsAll)
 	}
-	if !p.ShowVoters {
-		t.Error("ShowVoters = false, want true")
+	if p.Voters != pollVotersShown {
+		t.Errorf("Voters = %q, want %q", p.Voters, pollVotersShown)
 	}
 }
 

@@ -28,6 +28,10 @@ const (
 	pollResultsVote = "voted"
 	pollResultsAll  = "always"
 	pollResultsEnd  = "closed"
+
+	pollVotersHidden = "hidden"
+	pollVotersStaff  = "staff"
+	pollVotersShown  = "shown"
 )
 
 var pollName = regexp.MustCompile(`^[\p{L}\p{N}_-]{1,64}$`)
@@ -128,7 +132,8 @@ func pollDefinition(env module.Env, params map[string]string, body string) (*db.
 			return bad("poll-same-option", "option", option)
 		}
 	}
-	p := &db.Poll{Name: name, Question: src.question, Options: src.options, MaxChoices: 1, Results: pollResultsVote}
+	p := &db.Poll{Name: name, Question: src.question, Options: src.options, MaxChoices: 1, Results: pollResultsVote,
+		Voters: pollVotersHidden}
 	if raw := strings.TrimSpace(params["choices"]); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 || n > len(src.options) {
@@ -154,9 +159,9 @@ func pollDefinition(env module.Env, params map[string]string, body string) (*db.
 		return bad("poll-bad-params")
 	}
 	switch voters := strings.ToLower(strings.TrimSpace(params["voters"])); voters {
-	case "", "hidden":
-	case "shown":
-		p.ShowVoters = true
+	case "", pollVotersHidden:
+	case pollVotersStaff, pollVotersShown:
+		p.Voters = voters
 	default:
 		return bad("poll-bad-params")
 	}
@@ -175,8 +180,7 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 		return "", err
 	}
 	saved := env.Page != nil && env.Page.Article != nil && !env.Page.Preview
-	wantVoters := p.ShowVoters
-	wantOpens, wantRoles := p.OpensAt, p.RoleIDs
+	want := *p
 	if saved {
 		p.ArticleID = env.Page.Article.ID
 		if err := env.Data.SavePoll(p); err != nil {
@@ -204,11 +208,15 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 	if !saved {
 		b.WriteString(` data-preview="true"`)
 	}
-	if wantVoters && !p.ShowVoters {
-		b.WriteString(` data-voters-kept="true"`)
+	rulesKept := !sameTime(want.OpensAt, p.OpensAt) || !slices.Equal(want.RoleIDs, p.RoleIDs) || want.Results != p.Results
+	switch {
+	case p.Managed && (rulesKept || want.Voters != p.Voters || !sameTime(want.ClosesAt, p.ClosesAt)):
+		b.WriteString(` data-rules-kept="managed"`)
+	case rulesKept:
+		b.WriteString(` data-rules-kept="votes"`)
 	}
-	if !sameTime(wantOpens, p.OpensAt) || !slices.Equal(wantRoles, p.RoleIDs) {
-		b.WriteString(` data-rules-kept="true"`)
+	if !p.Managed && want.Voters != p.Voters {
+		b.WriteString(` data-voters-kept="true"`)
 	}
 	b.WriteString(`><div class="w-poll-question">` + questionHTML + `</div><ul class="w-poll-static">`)
 	for _, option := range p.Options {
@@ -271,55 +279,73 @@ func pollClosed(p *db.Poll, now time.Time) bool {
 	return p.ClosesAt != nil && !now.Before(*p.ClosesAt)
 }
 
-func pollMayVote(env module.Env, p *db.Poll, now time.Time) (bool, string, error) {
-	if pollClosed(p, now) {
-		return false, "closed", nil
-	}
-	if p.OpensAt != nil && now.Before(*p.OpensAt) {
-		return false, "notopen", nil
-	}
+type pollViewer struct {
+	subject perms.Subject
+	granted perms.Set
+}
+
+func viewPoll(env module.Env) (*pollViewer, error) {
 	if env.User == nil {
-		return false, "login", nil
+		return nil, nil
 	}
 	subject, err := env.Data.Subject(env.User)
 	if err != nil {
-		return false, "", err
-	}
-	if subject.Unverified {
-		return false, "unverified", nil
-	}
-	if slices.Contains(subject.Sanctions, perms.SanctionBan) || slices.Contains(subject.Sanctions, perms.SanctionMute) {
-		return false, "forbidden", nil
+		return nil, err
 	}
 	object, err := env.Data.ArticleObject(env.Page.Article, env.User)
 	if err != nil {
-		return false, "", err
+		return nil, err
 	}
-	if !perms.Resolve(subject, object).Has(perms.ViewArticles) {
-		return false, "forbidden", nil
+	return &pollViewer{subject: subject, granted: perms.Resolve(subject, object)}, nil
+}
+
+func (v *pollViewer) manages() bool {
+	return v != nil && v.granted.Has(perms.ManagePolls)
+}
+
+func pollMayVote(v *pollViewer, p *db.Poll, now time.Time) (bool, string) {
+	if pollClosed(p, now) {
+		return false, "closed"
 	}
-	if len(p.RoleIDs) > 0 && !slices.ContainsFunc(subject.Roles, func(r perms.Role) bool {
+	if p.OpensAt != nil && now.Before(*p.OpensAt) {
+		return false, "notopen"
+	}
+	if v == nil {
+		return false, "login"
+	}
+	if v.subject.Unverified {
+		return false, "unverified"
+	}
+	if slices.Contains(v.subject.Sanctions, perms.SanctionBan) || slices.Contains(v.subject.Sanctions, perms.SanctionMute) {
+		return false, "forbidden"
+	}
+	if !v.granted.Has(perms.ViewArticles) {
+		return false, "forbidden"
+	}
+	if len(p.RoleIDs) > 0 && !slices.ContainsFunc(v.subject.Roles, func(r perms.Role) bool {
 		return slices.Contains(p.RoleIDs, r.ID)
 	}) {
-		return false, "role", nil
+		return false, "role"
 	}
-	return true, "", nil
+	return true, ""
 }
 
 func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
 	now := time.Now()
 	closed := pollClosed(p, now)
-	may, reason, err := pollMayVote(env, p, now)
+	viewer, err := viewPoll(env)
 	if err != nil {
 		return nil, err
 	}
+	may, reason := pollMayVote(viewer, p, now)
+	manager := viewer.manages()
 	var mine []string
 	if env.User != nil {
 		if mine, err = env.Data.PollChoices(p.ID, env.User.ID); err != nil {
 			return nil, err
 		}
 	}
-	visible := p.Results == pollResultsAll || closed || (p.Results == pollResultsVote && len(mine) > 0)
+	visible := manager || p.Results == pollResultsAll || closed || (p.Results == pollResultsVote && len(mine) > 0)
 	counts, voters, err := env.Data.PollCounts(p.ID)
 	if err != nil {
 		return nil, err
@@ -329,7 +355,7 @@ func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
 		byChoice[c.Choice] = c.Votes
 	}
 	var who map[string]wikijson.Array
-	if visible && p.ShowVoters {
+	if visible && (p.Voters == pollVotersShown || (p.Voters == pollVotersStaff && manager)) {
 		list, err := env.Data.PollVoters(p.ID)
 		if err != nil {
 			return nil, err
@@ -382,6 +408,10 @@ func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
 			}
 		}
 	}
+	var manage any
+	if manager {
+		manage = p.ID
+	}
 	return wikijson.Object{
 		{Key: "name", Value: p.Name},
 		{Key: "options", Value: options},
@@ -393,6 +423,8 @@ func pollState(env module.Env, p *db.Poll) (wikijson.Object, error) {
 		{Key: "results", Value: p.Results},
 		{Key: "resultsVisible", Value: visible},
 		{Key: "voters", Value: voters},
+		{Key: "votersMode", Value: p.Voters},
+		{Key: "manage", Value: manage},
 		{Key: "voted", Value: len(mine) > 0},
 		{Key: "canVote", Value: may},
 		{Key: "reason", Value: reason},
@@ -412,11 +444,11 @@ func pollVote(env module.Env, params map[string]string) (wikijson.Object, error)
 	if err != nil {
 		return nil, err
 	}
-	may, reason, err := pollMayVote(env, p, time.Now())
+	viewer, err := viewPoll(env)
 	if err != nil {
 		return nil, err
 	}
-	if !may {
+	if may, reason := pollMayVote(viewer, p, time.Now()); !may {
 		switch reason {
 		case "closed":
 			return nil, &module.Error{Message: env.Text("poll-closed")}

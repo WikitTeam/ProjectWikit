@@ -121,6 +121,7 @@ var groups = []struct {
 		{pageSlug, "fa-file-alt"},
 		{pageCategorySlug, "fa-folder-open"},
 		{pageFieldSlug, "fa-i-cursor"},
+		{pollSlug, "fa-poll"},
 		{tagSlug, "fa-tag"},
 		{tagCategorySlug, "fa-tags"},
 		{mirrorSlug, "fa-clone"},

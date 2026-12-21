@@ -180,7 +180,7 @@ export function showErrorModal(error: string) {
   uuid = addUnmanagedModal(modal)
 }
 
-export function showInfoModal(text: string) {
+export function showInfoModal(text: React.ReactNode) {
   let uuid: string | null = null
   const onClose = () => {
     if (uuid) removeUnmanagedModal(uuid)

@@ -21,7 +21,8 @@ type Poll struct {
 	ClosesAt   *time.Time
 	RoleIDs    []int64
 	Results    string
-	ShowVoters bool
+	Voters     string
+	Managed    bool
 }
 
 type PollCount struct {
@@ -34,59 +35,67 @@ type PollVoter struct {
 	User   User
 }
 
+const pollVoted = `EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id)`
+
+// Once anyone has voted, the page may only make the voter list more private.
+// A poll an administrator has adjusted keeps every rule until they change it again.
 var qSavePoll = register("SavePoll", `
-INSERT INTO pwikit_poll AS p (site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, created_at,
+INSERT INTO pwikit_poll AS p (site_id, article_id, name, question, options, max_choices, closes_at, results, voters, created_at,
 	opens_at, role_ids)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (article_id, name) DO UPDATE SET
 	question = EXCLUDED.question,
 	options = EXCLUDED.options,
 	max_choices = EXCLUDED.max_choices,
-	closes_at = EXCLUDED.closes_at,
-	results = EXCLUDED.results,
-	show_voters = EXCLUDED.show_voters AND (p.show_voters OR NOT EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id)),
-	opens_at = CASE WHEN EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id) THEN p.opens_at ELSE EXCLUDED.opens_at END,
-	role_ids = CASE WHEN EXISTS (SELECT 1 FROM pwikit_poll_vote v WHERE v.poll_id = p.id) THEN p.role_ids ELSE EXCLUDED.role_ids END
-WHERE (p.question, p.options, p.max_choices, p.closes_at, p.results, p.show_voters, p.opens_at, p.role_ids)
+	closes_at = CASE WHEN p.managed THEN p.closes_at ELSE EXCLUDED.closes_at END,
+	results = CASE WHEN p.managed OR `+pollVoted+` THEN p.results ELSE EXCLUDED.results END,
+	voters = CASE WHEN p.managed OR (`+pollVoted+` AND array_position(ARRAY['hidden', 'staff', 'shown'], EXCLUDED.voters)
+		> array_position(ARRAY['hidden', 'staff', 'shown'], p.voters)) THEN p.voters ELSE EXCLUDED.voters END,
+	opens_at = CASE WHEN p.managed OR `+pollVoted+` THEN p.opens_at ELSE EXCLUDED.opens_at END,
+	role_ids = CASE WHEN p.managed OR `+pollVoted+` THEN p.role_ids ELSE EXCLUDED.role_ids END
+WHERE (p.question, p.options, p.max_choices, p.closes_at, p.results, p.voters, p.opens_at, p.role_ids)
 	IS DISTINCT FROM (EXCLUDED.question, EXCLUDED.options, EXCLUDED.max_choices, EXCLUDED.closes_at, EXCLUDED.results,
-		EXCLUDED.show_voters, EXCLUDED.opens_at, EXCLUDED.role_ids)
-RETURNING p.id, p.show_voters, p.opens_at, p.role_ids`)
+		EXCLUDED.voters, EXCLUDED.opens_at, EXCLUDED.role_ids)
+RETURNING `+pollColumns)
+
+const pollColumns = `p.id, p.site_id, p.article_id, p.name, p.question, p.options, p.max_choices, p.closes_at, p.results,
+	p.voters, p.opens_at, p.role_ids, p.managed`
+
+func scanPoll(row pgx.Row) (*Poll, error) {
+	var p Poll
+	err := row.Scan(&p.ID, &p.SiteID, &p.ArticleID, &p.Name, &p.Question, &p.Options, &p.MaxChoices, &p.ClosesAt,
+		&p.Results, &p.Voters, &p.OpensAt, &p.RoleIDs, &p.Managed)
+	return &p, err
+}
 
 var qPollByName = register("PollByName", `
-SELECT id, site_id, article_id, name, question, options, max_choices, closes_at, results, show_voters, opens_at, role_ids
-FROM pwikit_poll WHERE article_id = $1 AND name = $2`)
+SELECT `+pollColumns+` FROM pwikit_poll p WHERE p.article_id = $1 AND p.name = $2`)
 
 func (d *DB) SavePoll(ctx context.Context, p *Poll, at time.Time) error {
 	if p.RoleIDs == nil {
 		p.RoleIDs = []int64{}
 	}
-	err := d.pool.QueryRow(ctx, qSavePoll, p.SiteID, p.ArticleID, p.Name, p.Question, p.Options,
-		p.MaxChoices, p.ClosesAt, p.Results, p.ShowVoters, at, p.OpensAt, p.RoleIDs).Scan(&p.ID, &p.ShowVoters, &p.OpensAt, &p.RoleIDs)
+	saved, err := scanPoll(d.pool.QueryRow(ctx, qSavePoll, p.SiteID, p.ArticleID, p.Name, p.Question, p.Options,
+		p.MaxChoices, p.ClosesAt, p.Results, p.Voters, at, p.OpensAt, p.RoleIDs))
 	if errors.Is(err, pgx.ErrNoRows) {
-		found, err := d.PollByName(ctx, p.ArticleID, p.Name)
-		if err != nil {
-			return err
-		}
-		*p = *found
-		return nil
+		saved, err = d.PollByName(ctx, p.ArticleID, p.Name)
 	}
 	if err != nil {
 		return fmt.Errorf("save poll %q of article %d: %w", p.Name, p.ArticleID, err)
 	}
+	*p = *saved
 	return nil
 }
 
 func (d *DB) PollByName(ctx context.Context, articleID int64, name string) (*Poll, error) {
-	var p Poll
-	err := d.pool.QueryRow(ctx, qPollByName, articleID, name).Scan(&p.ID, &p.SiteID, &p.ArticleID, &p.Name,
-		&p.Question, &p.Options, &p.MaxChoices, &p.ClosesAt, &p.Results, &p.ShowVoters, &p.OpensAt, &p.RoleIDs)
+	p, err := scanPoll(d.pool.QueryRow(ctx, qPollByName, articleID, name))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read poll %q of article %d: %w", name, articleID, err)
 	}
-	return &p, nil
+	return p, nil
 }
 
 var qPollCounts = register("PollCounts", `

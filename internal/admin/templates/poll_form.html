@@ -1,0 +1,98 @@
+{{define "poll_form.html"}}
+{{template "form_error" .Error}}
+{{if .Done}}<div class="alert alert-success">{{enum "admin.poll-done-" .Done}}</div>{{end}}
+<div class="widget-box narrow">
+  <div class="widget-title"><i class="fas fa-poll"></i><h5>{{esc .Poll.Name}}</h5></div>
+  <div class="widget-content">
+    {{template "row_static" dict "k" "admin.f-page" "v" .Poll.PageName}}
+    {{template "row_static" dict "k" "admin.f-state" "v" (enum "admin.poll-state-" .State)}}
+    {{template "row_static" dict "k" "admin.f-poll-voted" "v" (printf "%d" .Poll.Voted)}}
+    <form method="POST" action="{{esc .Action}}" class="form-actions">
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+      {{if eq .State "closed"}}
+      <button type="submit" name="do" value="reopen" class="btn"><i class="fas fa-lock-open"></i>{{t "admin.poll-reopen"}}</button>
+      {{else}}
+      <button type="submit" name="do" value="close" class="btn"><i class="fas fa-lock"></i>{{t "admin.poll-close-now"}}</button>
+      {{end}}
+      <a class="btn" href="/{{esc .Poll.PageName}}" target="_blank">{{t "admin.poll-open-page"}}</a>
+      <a class="btn" href="{{esc .Back}}">{{t "admin.back-to-list"}}</a>
+    </form>
+  </div>
+</div>
+
+<form method="POST" action="{{esc .Action}}">
+  <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+  <input type="hidden" name="editor_zone" value="{{esc .ZoneName}}" data-browser-zone>
+  <div class="widget-box narrow">
+    <div class="widget-title"><i class="fas fa-sliders-h"></i><h5>{{t "admin.poll-settings"}}</h5></div>
+    <div class="widget-content">
+      <p class="hint">{{t "admin.h-poll-settings"}}</p>
+      <div class="control-group">
+        <label class="control-label" for="id_opens">{{t "admin.f-poll-opens"}}</label>
+        <div class="controls"><input type="datetime-local" id="id_opens" name="opens" data-value="{{stamp .Poll.OpensAt $.Zone}}" data-timestamp="{{millis .Poll.OpensAt}}" class="narrow-3"></div>
+      </div>
+      <div class="control-group">
+        <label class="control-label" for="id_closes">{{t "admin.f-poll-closes"}}</label>
+        <div class="controls">
+          <input type="datetime-local" id="id_closes" name="closes" data-value="{{stamp .Poll.ClosesAt $.Zone}}" data-timestamp="{{millis .Poll.ClosesAt}}" class="narrow-3">
+          <span class="hint">{{t "admin.h-poll-times"}}</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label">{{t "admin.f-poll-roles"}}</span>
+        <div class="controls">
+          {{range .Roles}}<label class="checkbox"><input type="checkbox" name="role_{{.Role.ID}}" value="1"{{if .Checked}} checked{{end}}> {{esc .Role.Label}}</label>{{end}}
+          <span class="hint">{{t "admin.h-poll-roles"}}</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label" for="id_results">{{t "admin.f-poll-results"}}</label>
+        <div class="controls">
+          <select id="id_results" name="results" class="narrow-3">
+            {{range $.Results}}<option value="{{.}}"{{if eq . $.Poll.Results}} selected{{end}}>{{enum "admin.poll-results-" .}}</option>{{end}}
+          </select>
+        </div>
+      </div>
+      <div class="control-group">
+        <label class="control-label" for="id_voters">{{t "admin.f-poll-voters"}}</label>
+        <div class="controls">
+          <select id="id_voters" name="voters" class="narrow-3">
+            {{range $.VoterChoices}}<option value="{{.}}"{{if eq . $.Poll.Voters}} selected{{end}}>{{enum "admin.poll-voters-" .}}</option>{{end}}
+          </select>
+          <span class="hint">{{t "admin.h-poll-voters"}}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="submit" name="do" value="save" class="btn btn-primary"><i class="fas fa-check"></i>{{t "admin.save"}}</button>
+    {{if .Poll.Managed}}<button type="submit" name="do" value="release" class="btn"><i class="fas fa-undo"></i>{{t "admin.poll-release"}}</button>{{end}}
+  </div>
+</form>
+
+<div class="widget-box narrow">
+  <div class="widget-title"><i class="fas fa-chart-bar"></i><h5>{{t "admin.poll-results"}}</h5></div>
+  <div class="widget-content">
+    {{if eq .Poll.Voters "hidden"}}<p class="hint">{{t "admin.h-poll-hidden-voters"}}</p>{{end}}
+    <table class="table table-condensed">
+      <thead><tr><th>{{t "admin.f-poll-option"}}</th><th class="right">{{t "admin.f-poll-votes"}}</th></tr></thead>
+      <tbody>
+        {{range .Options}}
+        <tr>
+          <td>{{esc .Text}}{{if .Voters}}<div>{{range .Voters}}<span class="printuser">{{esc .}}</span> {{end}}</div>{{end}}</td>
+          <td class="num">{{.Votes}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <form method="POST" action="{{esc .Action}}">
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{esc .CSRF}}">
+      {{template "row_text" dict "n" "username" "k" "admin.f-username" "v" "" "w" "narrow-3"}}
+      <div class="form-actions">
+        <button type="submit" name="do" value="clear-user" class="btn"><i class="fas fa-eraser"></i>{{t "admin.poll-clear-user"}}</button>
+        <button type="submit" name="do" value="clear-all" class="btn btn-danger pull-right" data-confirm="{{t "admin.confirm-poll-clear-all"}}" data-confirm-ok="{{t "admin.confirm-ok"}}" data-confirm-cancel="{{t "admin.cancel"}}"><i class="fas fa-trash"></i>{{t "admin.poll-clear-all"}}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}

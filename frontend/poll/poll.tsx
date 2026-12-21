@@ -4,6 +4,7 @@ import styled from 'styled-components'
 import { callModule } from '../api/modules'
 import { UserData } from '../api/user'
 import formatDate from '../util/date-format'
+import { showInfoModal } from '../util/wikidot-modal'
 import { t } from '~util/i18n'
 import UserView from '../util/user-view'
 
@@ -25,6 +26,8 @@ interface PollState {
   results: string
   resultsVisible: boolean
   voters: number
+  votersMode: string
+  manage: number | null
   voted: boolean
   canVote: boolean
   reason: string
@@ -37,7 +40,7 @@ interface Props {
   questionHTML: string
   preview: boolean
   votersKept: boolean
-  rulesKept: boolean
+  rulesKept: string
 }
 
 const Root = styled.div`
@@ -160,6 +163,16 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
   }, [name, page, preview])
 
   const submit = async (choices: string[]) => {
+    if (state?.reason === 'role' && choices.length > 0) {
+      showInfoModal(
+        <>
+          {t('poll.role-only')}
+          <br />
+          {t('poll.roles', { roles: state.roles.join(t('poll.roles-separator')) })}
+        </>,
+      )
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -178,7 +191,7 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
     else if (picked.length < max) setPicked([...picked, text])
   }
 
-  const choosing = preview || (!!state && state.canVote && (!state.voted || editing))
+  const choosing = preview || (!!state && (state.canVote || state.reason === 'role') && (!state.voted || editing))
   const total = state?.voters ?? 0
   const labels = state ? state.options.map(o => o.text) : options
   const votesOf = (text: string) => state?.options.find(o => o.text === text)?.votes
@@ -192,8 +205,6 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
         return t('poll.unverified')
       case 'forbidden':
         return t('poll.forbidden')
-      case 'role':
-        return t('poll.role-only')
       default:
         return null
     }
@@ -256,11 +267,11 @@ const Poll: React.FC<Props> = ({ name, page, options, questionHTML, preview, vot
           {state?.closesAt && (state.closed ? t('poll.closed') : t('poll.closes', { when: formatDate(new Date(state.closesAt)) }))}
         </span>
         {hiddenText() && <span className="w-poll-meta">{hiddenText()}</span>}
-        {state && state.roles.length > 0 && (
-          <span className="w-poll-meta">{t('poll.roles', { roles: state.roles.join(t('poll.roles-separator')) })}</span>
-        )}
+        {state?.votersMode === 'staff' && <span className="w-poll-meta">{t('poll.voters-staff')}</span>}
         {votersKept && <span className="w-poll-meta">{t('poll.voters-kept')}</span>}
-        {rulesKept && <span className="w-poll-meta">{t('poll.rules-kept')}</span>}
+        {rulesKept === 'votes' && <span className="w-poll-meta">{t('poll.rules-kept')}</span>}
+        {rulesKept === 'managed' && <span className="w-poll-meta">{t('poll.rules-managed')}</span>}
+        {state?.manage && <a href={`/-/admin/polls/${state.manage}`}>{t('poll.manage')}</a>}
         {reasonText() && <span>{reasonText()}</span>}
         {state && (
           <span className="w-poll-actions">

@@ -277,7 +277,7 @@ func TestEveryScreenIsRegistered(t *testing.T) {
 		"themes", "site", "roles", "role-categories", "users", "reports",
 		"forum-sections", "forum-categories", "admin-log",
 		"tags", "tag-categories", "page-categories",
-		"tickets", "membership-applications", "invite-links", "suspicious", "forum-posts", "pages", "ip-bans", "include-mirrors", "access", "announcements", "membership-quiz", "plugins", "chatrooms", "page-fields", "username-locks", "sites",
+		"tickets", "membership-applications", "invite-links", "suspicious", "forum-posts", "pages", "ip-bans", "include-mirrors", "access", "announcements", "membership-quiz", "plugins", "chatrooms", "page-fields", "username-locks", "sites", "polls",
 	}
 	got := make([]string, 0, len(screens))
 	for _, s := range screens {
@@ -307,7 +307,7 @@ func TestEveryScreenHasItsTemplates(t *testing.T) {
 		"forum_category_list.html", "forum_category_form.html", "admin_log.html",
 		"tag_list.html", "tag_form.html", "tag_category_list.html", "tag_category_form.html",
 		"page_category_list.html", "page_category_form.html",
-		"ticket_list.html", "ticket_form.html", "invite_list.html",
+		"ticket_list.html", "ticket_form.html", "invite_list.html", "poll_list.html", "poll_form.html",
 	} {
 		if h.templates.Lookup(name) == nil {
 			t.Errorf("Lookup(%q) = nil, want the template", name)

@@ -1,0 +1,26 @@
+{{define "poll_list.html"}}
+<p class="stamp">{{t "admin.count" "n" .Total}}</p>
+<table class="table table-hover">
+  <thead>
+    <tr>
+      <th>{{t "admin.f-page"}}</th>
+      <th>{{t "admin.f-name"}}</th>
+      <th>{{t "admin.f-state"}}</th>
+      <th class="right">{{t "admin.f-poll-voted"}}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range $i, $p := .Polls}}
+    <tr>
+      <td><a href="/{{esc $p.PageName}}" target="_blank">{{if $p.Title}}{{esc $p.Title}}{{else}}{{esc $p.PageName}}{{end}}</a></td>
+      <td><a href="{{esc $.Base}}{{$p.ID}}">{{esc $p.Name}}</a>{{if $p.Managed}} <span class="state">{{t "admin.poll-managed"}}</span>{{end}}</td>
+      <td>{{enum "admin.poll-state-" (index $.States $i)}}</td>
+      <td class="num">{{$p.Voted}}</td>
+    </tr>
+    {{else}}
+    <tr><td colspan="4" class="muted">{{t "admin.empty"}}</td></tr>
+    {{end}}
+  </tbody>
+</table>
+{{template "pager" dict "Base" (printf "%s?" .Base) "Page" .Page "Pages" .Pages}}
+{{end}}

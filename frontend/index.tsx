@@ -156,7 +156,7 @@ window.addEventListener('DOMContentLoaded', () => {
             questionHTML={node.querySelector('.w-poll-question')?.innerHTML || ''}
             preview={node.dataset.preview === 'true'}
             votersKept={node.dataset.votersKept === 'true'}
-            rulesKept={node.dataset.rulesKept === 'true'}
+            rulesKept={node.dataset.rulesKept || ''}
           />,
         )
       } else if (node.classList.contains('w-search-module')) {

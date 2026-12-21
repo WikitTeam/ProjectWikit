@@ -60,6 +60,7 @@ var Catalog = []Group{
 		"manage_categories",
 		"manage_tags",
 		"manage_forum",
+		"manage_polls",
 		"view_votes_timestamp",
 		"manage_permissions",
 	}},
