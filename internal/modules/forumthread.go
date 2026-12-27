@@ -57,6 +57,7 @@ type forumThreadView struct {
 	canReply    bool
 	contentOnly bool
 
+	path          page.PathParams
 	pathParams    string
 	params        string
 	threadOptions string
@@ -78,38 +79,47 @@ func renderForumThread(env module.Env, params map[string]string, _ string) (stri
 	if err != nil {
 		return "", err
 	}
-
-	subject, err := env.Data.Subject(env.User)
+	view, err := buildForumThread(env, thread, path, params)
 	if err != nil {
-		return "", err
-	}
-	object, err := env.Data.ForumThreadObject(thread, env.User)
-	if err != nil {
-		return "", err
-	}
-	granted := perms.Resolve(subject, object)
-
-	view := forumThreadView{thread: *thread, contentOnly: params["contentonly"] == "yes"}
-	if err := forumThreadCategory(env, &view, subject, granted); err != nil {
-		return "", err
-	}
-	if err := forumThreadName(env, &view); err != nil {
 		return "", err
 	}
 	setTitle(env, env.Text("module-forum-title-named", "name", view.name))
+	if env.Page != nil {
+		env.Page.PathParams = view.path
+	}
+	return forumThreadHTML(env, *view), nil
+}
 
+func buildForumThread(env module.Env, thread *db.ForumThread, path page.PathParams, params map[string]string) (*forumThreadView, error) {
+	subject, err := env.Data.Subject(env.User)
+	if err != nil {
+		return nil, err
+	}
+	object, err := env.Data.ForumThreadObject(thread, env.User)
+	if err != nil {
+		return nil, err
+	}
+	granted := perms.Resolve(subject, object)
+
+	view := &forumThreadView{thread: *thread, contentOnly: params["contentonly"] == "yes"}
+	if err := forumThreadCategory(env, view, subject, granted); err != nil {
+		return nil, err
+	}
+	if err := forumThreadName(env, view); err != nil {
+		return nil, err
+	}
 	if view.createdBy, err = env.Data.RenderUserByID(thread.AuthorID); err != nil {
-		return "", err
+		return nil, err
 	}
 	view.createdAt = renderDate(env, thread.CreatedAt)
 
-	if err := forumThreadPosts(env, &view, path, object); err != nil {
-		return "", err
+	if err := forumThreadPosts(env, view, path, object); err != nil {
+		return nil, err
 	}
-	if err := forumThreadConfigs(env, &view, params, subject, granted); err != nil {
-		return "", err
+	if err := forumThreadConfigs(env, view, params, subject, granted); err != nil {
+		return nil, err
 	}
-	return forumThreadHTML(env, view), nil
+	return view, nil
 }
 
 func forumThreadOf(env module.Env, path page.PathParams) (*db.ForumThread, error) {
@@ -236,9 +246,7 @@ func forumThreadPosts(env module.Env, view *forumThreadView, path page.PathParam
 		return err
 	}
 
-	if env.Page != nil {
-		env.Page.PathParams = env.Page.PathParams.Put(page.PathParam{Key: "p", Value: strconv.Itoa(current)})
-	}
+	view.path = path.Put(page.PathParam{Key: "p", Value: strconv.Itoa(current)})
 	view.pagination = listpages.Pagination(env.Loc, forumThreadShortURL(view.thread.ID), current, maxPage)
 	return nil
 }
@@ -441,11 +449,7 @@ func forumThreadConfigs(env module.Env, view *forumThreadView, params map[string
 		return err
 	}
 
-	var path page.PathParams
-	if env.Page != nil {
-		path = env.Page.PathParams
-	}
-	if view.pathParams, err = wikijson.Marshal(pathParamsObject(path)); err != nil {
+	if view.pathParams, err = wikijson.Marshal(pathParamsObject(view.path)); err != nil {
 		return err
 	}
 	view.params, err = wikijson.Marshal(paramsObject(params, nil))

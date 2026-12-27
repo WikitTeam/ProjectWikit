@@ -149,6 +149,10 @@ func (m moduleData) CommentInfo(articleID int64) (db.CommentInfo, error) {
 	return m.repo.db.CommentInfo(m.repo.ctx, articleID)
 }
 
+func (m moduleData) CommentThreadFor(articleID int64) (int64, error) {
+	return m.repo.db.CommentThreadFor(m.repo.ctx, m.repo.siteID(), articleID)
+}
+
 func (m moduleData) TagCloud(limit *int) ([]db.CloudTag, error) {
 	return m.repo.db.TagCloud(m.repo.ctx, m.repo.siteID(), limit)
 }

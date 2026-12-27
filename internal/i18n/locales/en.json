@@ -994,7 +994,7 @@
   "module-applied-failed": "Couldn't submit. Check what you entered.",
   "module-applied-ok": "Submitted. An administrator will review it.",
   "module-button-unknown": "Unsupported button type: {type}",
-  "module-comments-hide": "Hide comments",
+  "module-comments-hide": "Hide all comments",
   "module-comments-show": "Show comments",
   "module-date-format": "{year}-{month}-{day} {hour}:{minute} ({zone})",
   "module-date-format-js": "%d %b %Y %H:%M",

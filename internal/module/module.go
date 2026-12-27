@@ -49,6 +49,7 @@ type Data interface {
 	ArticleAuthors(articleID int64) ([]db.User, error)
 	ArticleFiles(articleID int64) ([]db.ArticleFileEntry, error)
 	CommentInfo(articleID int64) (db.CommentInfo, error)
+	CommentThreadFor(articleID int64) (int64, error)
 	RenderUserByID(id *int64) (string, error)
 	RenderUser(u db.User) (string, error)
 

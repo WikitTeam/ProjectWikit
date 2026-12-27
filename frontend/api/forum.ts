@@ -13,7 +13,8 @@ export interface ForumNewThreadResponse {
 }
 
 export interface ForumNewPostRequest {
-  threadId: number
+  threadId?: number
+  articleId?: number
   replyTo?: number
   name: string
   source: string
@@ -21,6 +22,7 @@ export interface ForumNewPostRequest {
 
 export interface ForumNewPostResponse {
   url: string
+  postId: number
 }
 
 export interface ForumFetchPostRequest {

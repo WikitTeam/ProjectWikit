@@ -1,5 +1,5 @@
-import { t } from '~util/i18n'
 import React from 'react'
+import { t } from '~util/i18n'
 import { renderTo, unmountFromRoot } from '~util/react-render-into'
 import { callModule, ModuleRenderResponse } from '../api/modules'
 import Loader from '../util/loader'
@@ -34,7 +34,9 @@ export function makeForumThread(node: HTMLElement) {
   const fBasePathParams = JSON.parse(node.dataset.forumThreadPathParams!)
   const fBaseParams = JSON.parse(node.dataset.forumThreadParams!)
 
-  window.history.replaceState({ forumThread: fBasePathParams.t, forumThreadPage: fBasePathParams.p || '1' }, '')
+  const inline = node.dataset.forumThreadInline !== undefined
+
+  if (!inline) window.history.replaceState({ forumThread: fBasePathParams.t, forumThreadPage: fBasePathParams.p || '1' }, '')
 
   // display loader when needed.
   const loaderInto = document.createElement('div')
@@ -100,7 +102,7 @@ export function makeForumThread(node: HTMLElement) {
       }
       // rewrite URL so that users can easily copy-paste specific thread page from the address bar
       let newUrl
-      if (!config.isFromHistory) {
+      if (!config.isFromHistory && !inline) {
         // take new page ID from the response
         const fNewPathParams = JSON.parse(newNode.dataset.forumThreadPathParams!)
         newUrl = `/forum/t-${fNewPathParams.t}`

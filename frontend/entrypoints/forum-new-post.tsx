@@ -1,6 +1,6 @@
-import { t } from '~util/i18n'
 import * as React from 'react'
 import { useState } from 'react'
+import { t } from '~util/i18n'
 import { createForumPost, ForumNewPostRequest } from '../api/forum'
 import { UserData } from '../api/user'
 import ForumPostEditor, { ForumPostPreviewData, ForumPostSubmissionData } from '../forum/forum-post-editor'
@@ -9,14 +9,16 @@ import useConstCallback from '../util/const-callback'
 
 interface Props {
   user: UserData
-  threadId: number
+  threadId: number | null
   threadName: string
+  articleId?: number
+  comments?: boolean
   preferences?: { [key: string]: any }
 }
 
-const ForumNewPost: React.FC<Props> = ({ user, threadId, threadName, preferences }) => {
+const ForumNewPost: React.FC<Props> = ({ user, threadId, threadName, articleId, comments, preferences }) => {
   const [preview, setPreview] = useState<ForumPostPreviewData>()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!comments)
 
   const onOpen = useConstCallback(e => {
     e.preventDefault()
@@ -35,12 +37,17 @@ const ForumNewPost: React.FC<Props> = ({ user, threadId, threadName, preferences
 
   const onSubmit = useConstCallback(async (input: ForumPostSubmissionData) => {
     const request: ForumNewPostRequest = {
-      threadId,
+      ...(threadId ? { threadId } : { articleId }),
       name: input.name,
       source: input.source,
     }
-    const { url } = await createForumPost(request)
-    window.location.href = url
+    const { url, postId } = await createForumPost(request)
+    if (comments) {
+      window.location.hash = `post-${postId}`
+      window.location.reload()
+    } else {
+      window.location.href = url
+    }
     setOpen(false)
   })
 
@@ -63,7 +70,7 @@ const ForumNewPost: React.FC<Props> = ({ user, threadId, threadName, preferences
         onClose={onClose}
         onSubmit={onSubmit}
         onPreview={onPreview}
-        initialTitle={'Re: ' + threadName}
+        initialTitle={comments ? '' : 'Re: ' + threadName}
       />
     </>
   )

@@ -33,7 +33,15 @@ func forumPostSubmit(env module.Env, params map[string]string) (wikijson.Object,
 	if source == "" {
 		return nil, &module.Error{Message: env.Text("module-forumpost-no-source")}
 	}
-	thread, err := threadByParam(env, params["threadid"])
+	threadID := params["threadid"]
+	if threadID == "" {
+		opened, err := commentThreadByParam(env, params["articleid"])
+		if err != nil {
+			return nil, err
+		}
+		threadID = strconv.FormatInt(opened, 10)
+	}
+	thread, err := threadByParam(env, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +337,21 @@ func threadByParam(env module.Env, raw string) (*db.ForumThread, error) {
 		return nil, &module.Error{Message: env.Text("module-forumthread-not-given")}
 	}
 	return thread, nil
+}
+
+func commentThreadByParam(env module.Env, raw string) (int64, error) {
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, &module.Error{Message: env.Text("module-forumthread-not-given")}
+	}
+	article, err := env.Data.ArticleByID(id)
+	if errors.Is(err, db.ErrNotFound) || (err == nil && article == nil) {
+		return 0, &module.Error{Message: env.Text("module-forumthread-not-given")}
+	}
+	if err != nil {
+		return 0, err
+	}
+	return env.Data.CommentThreadFor(article.ID)
 }
 
 func categoryByParam(env module.Env, raw string) (*db.ForumCategory, error) {

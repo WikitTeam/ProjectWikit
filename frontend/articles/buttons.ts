@@ -1,6 +1,5 @@
 import { t } from '~util/i18n'
 import { fetchArticle, updateArticle } from '../api/articles'
-import { callModule, ModuleRenderResponse } from '../api/modules'
 import { showErrorModal } from '../util/wikidot-modal'
 
 function currentPageId(): string | null {
@@ -59,35 +58,19 @@ function files(event: Event) {
   document.getElementById('files-button')?.click()
 }
 
-async function comments(event: Event) {
+function toggleComments(event: Event, show: boolean) {
   event.preventDefault()
   const container = document.getElementById('thread-container')
   const options = document.getElementById('comments-options-hidden')
-  if (!container) return
-
-  const thread = Number(container.dataset.thread || '0')
-  if (!thread) {
-    document.getElementById('discuss-button')?.click()
-    return
-  }
-
-  try {
-    const response = await callModule<ModuleRenderResponse>({
-      module: 'forumthread',
-      pageId: currentPageId() ?? undefined,
-      method: 'render',
-      pathParams: { t: String(thread) },
-    })
-    container.innerHTML = response.result
-  } catch (e) {
-    showErrorModal(e.error || t('common.server-unreachable'))
-    return
-  }
-  if (options) options.remove()
+  if (container) container.style.display = show ? '' : 'none'
+  if (options) options.style.display = show ? 'none' : ''
 }
+
+const comments = (event: Event) => toggleComments(event, true)
+const hideComments = (event: Event) => toggleComments(event, false)
 
 // The markup calls these by name from an inline onclick, because themes reach
 // their buttons through [onclick*="..."] and a listener would leave no match.
 export function makeButtons() {
-  ;(window as any).pwikit = { ...((window as any).pwikit || {}), setTags, edit, files, comments }
+  ;(window as any).pwikit = { ...((window as any).pwikit || {}), setTags, edit, files, comments, hideComments }
 }
