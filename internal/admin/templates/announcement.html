@@ -13,11 +13,9 @@
         <span class="control-label">{{t "admin.f-announcement-scope"}}</span>
         <div class="controls">
           <label class="radio"><input type="radio" name="scope" value="site"{{if not .Wide}} checked{{end}}> {{t "admin.announcement-scope-site"}}</label>
-          <label class="radio"><input type="radio" name="scope" value="instance"{{if .Wide}} checked{{end}}> {{t "admin.announcement-scope-instance"}} {{template "super_only"}}</label>
+          <label class="radio"><input type="radio" name="scope" value="instance"{{if .Wide}} checked{{end}}> {{t "admin.announcement-scope-instance"}}</label>
         </div>
       </div>
-      {{else}}
-      {{template "row_static" dict "k" "admin.f-announcement-scope" "v" (t "admin.announcement-scope-site")}}
       {{end}}
       {{if .Roles}}
       <div class="control-group" data-to-roles>

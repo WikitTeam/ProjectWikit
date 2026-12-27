@@ -49,7 +49,7 @@ ON CONFLICT (article_id, name) DO UPDATE SET
 	question = EXCLUDED.question,
 	options = EXCLUDED.options,
 	max_choices = EXCLUDED.max_choices,
-	closes_at = CASE WHEN p.managed THEN p.closes_at ELSE EXCLUDED.closes_at END,
+	closes_at = CASE WHEN p.managed OR `+pollVoted+` THEN p.closes_at ELSE EXCLUDED.closes_at END,
 	results = CASE WHEN p.managed OR `+pollVoted+` THEN p.results ELSE EXCLUDED.results END,
 	voters = CASE WHEN p.managed OR (`+pollVoted+` AND array_position(ARRAY['hidden', 'staff', 'shown'], EXCLUDED.voters)
 		> array_position(ARRAY['hidden', 'staff', 'shown'], p.voters)) THEN p.voters ELSE EXCLUDED.voters END,

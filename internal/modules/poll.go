@@ -218,9 +218,10 @@ func renderPoll(env module.Env, params map[string]string, body string) (string, 
 	if !saved {
 		b.WriteString(` data-preview="true"`)
 	}
-	rulesKept := !sameTime(want.OpensAt, p.OpensAt) || !slices.Equal(want.RoleIDs, p.RoleIDs) || want.Results != p.Results
+	rulesKept := !sameTime(want.OpensAt, p.OpensAt) || !sameTime(want.ClosesAt, p.ClosesAt) ||
+		!slices.Equal(want.RoleIDs, p.RoleIDs) || want.Results != p.Results
 	switch {
-	case p.Managed && (rulesKept || want.Voters != p.Voters || !sameTime(want.ClosesAt, p.ClosesAt)):
+	case p.Managed && (rulesKept || want.Voters != p.Voters):
 		b.WriteString(` data-rules-kept="managed"`)
 	case rulesKept:
 		b.WriteString(` data-rules-kept="votes"`)
