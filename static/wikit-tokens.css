@@ -32,8 +32,9 @@
   text-rendering: optimizeLegibility;
 }
 
-.wikit-scope a { color: inherit; }
-.wikit-scope img { display: block; max-width: 100%; }
+.wikit-scope a:where(:not(.post-body *)) { color: inherit; }
+.wikit-scope img:where(:not(.post-body *)) { display: block; max-width: 100%; }
+.wikit-scope .post-body img { max-width: 100%; }
 .wikit-scope button,
 .wikit-scope input,
 .wikit-scope textarea,
