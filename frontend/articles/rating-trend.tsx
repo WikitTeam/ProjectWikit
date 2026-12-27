@@ -14,7 +14,8 @@ interface Props {
 
 const PAD = { top: 8, right: 44, left: 4 }
 const MAIN_BOTTOM = 100
-const STRIP = { top: 112, bottom: 168 }
+const STRIP_WIDE = { top: 112, bottom: 168 }
+const STRIP_NARROW = { top: 108, bottom: 140 }
 const GAIN = '#3f9a5c'
 const LOSS = '#c4524a'
 const DAY = 86400000
@@ -119,7 +120,8 @@ const RatingTrend: React.FC<Props> = ({ points, stars, caption, wide, bars }) =>
   const box = useRef<SVGSVGElement>(null)
   const fillId = 'w-trend-fill' + useId().replace(/:/g, '')
   const withBars = !!bars && !stars
-  const H = withBars ? 188 : 120
+  const STRIP = wide ? STRIP_WIDE : STRIP_NARROW
+  const H = withBars ? STRIP.bottom + 20 : 120
   const bottom = withBars ? MAIN_BOTTOM : H - 20
 
   useEffect(() => {
@@ -166,7 +168,7 @@ const RatingTrend: React.FC<Props> = ({ points, stars, caption, wide, bars }) =>
 
     const ticks = monthTicks(t0, t1, Math.floor(plotW / 80))
     return { series, x, y, lo, hi, path, t0, t1, size, count, gains, losses, topGain, topLoss, stripZero, barH, ticks }
-  }, [points, stars, W, withBars, bottom])
+  }, [points, stars, W, withBars, bottom, STRIP])
 
   if (!geometry) return null
   const { series, x, y, lo, hi, path, t0, t1, size, count, gains, losses, topGain, topLoss, stripZero, barH, ticks } = geometry

@@ -310,7 +310,7 @@ const ArticleRating: React.FC<Props> = ({ pageId, rating: originalRating, canEdi
     return (
       <div>
         {ratingElement}
-        <RatingTrend points={trend} stars={mode === 'stars'} />
+        <RatingTrend points={trend} stars={mode === 'stars'} bars />
         {canResetVotes && (
           <>
             <br />
