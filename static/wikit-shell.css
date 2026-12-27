@@ -590,6 +590,7 @@ body.wikit-page .system-content .content .app-shell .pin-picker-actions .btn-pri
     grid-template-areas: "avatar id" "actions actions";
     text-align: left;
     gap: 12px 14px;
+    align-items: start;
   }
   .wikit-scope .profile-head .avatar-big {
     grid-area: avatar;
@@ -599,9 +600,10 @@ body.wikit-page .system-content .content .app-shell .pin-picker-actions .btn-pri
   }
   .wikit-scope .profile-head .id {
     grid-area: id;
-    align-self: center;
+    align-self: start;
   }
   .wikit-scope .profile-head .id .name { font-size: 22px; }
+  .wikit-scope .profile-head .plugin-badge img { height: 56px; }
   .wikit-scope .profile-head .actions {
     grid-area: actions;
     justify-content: flex-start;
