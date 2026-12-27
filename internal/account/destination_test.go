@@ -22,3 +22,17 @@ func TestDestinationKeepsLocalPath(t *testing.T) {
 		t.Errorf("destination(/scpper/stock) = %q, want /scpper/stock", got)
 	}
 }
+
+func TestDestinationTrimsAddressOnThisHost(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/-/login?to="+url.QueryEscape("https://example.com/scp-001/p/2?x=1#post-5"), nil)
+	if got := destination(r); got != "/scp-001/p/2?x=1#post-5" {
+		t.Errorf("destination(https://example.com/scp-001/p/2?x=1#post-5) = %q, want /scp-001/p/2?x=1#post-5", got)
+	}
+}
+
+func TestDestinationRefusesAddressOnOtherHost(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/-/login?to="+url.QueryEscape("https://other.example.com/scp-001"), nil)
+	if got := destination(r); got != homePath {
+		t.Errorf("destination(https://other.example.com/scp-001) = %q, want %q", got, homePath)
+	}
+}

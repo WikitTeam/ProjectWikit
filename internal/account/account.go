@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 
@@ -72,6 +73,18 @@ func redirect(w http.ResponseWriter, location string, status int) {
 
 func destination(r *http.Request) string {
 	to := r.URL.Query().Get("to")
+	if u, err := url.Parse(to); err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.EqualFold(u.Host, r.Host) {
+		to = u.EscapedPath()
+		if to == "" {
+			to = "/"
+		}
+		if u.RawQuery != "" {
+			to += "?" + u.RawQuery
+		}
+		if u.Fragment != "" {
+			to += "#" + u.EscapedFragment()
+		}
+	}
 	if to == "" || !strings.HasPrefix(to, "/") || strings.HasPrefix(to, "//") || strings.HasPrefix(to, "/\\") {
 		return homePath
 	}
