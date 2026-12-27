@@ -217,7 +217,8 @@ function renderBody(body: string, mineName: string | null): React.ReactNode[] {
 function timeLabel(at: Date): string {
   const now = new Date()
   const today = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate()
-  return formatDate(at, today ? '%H:%M' : '%m.%d %H:%M')
+  if (today) return formatDate(at, '%H:%M')
+  return formatDate(at, at.getFullYear() === now.getFullYear() ? '%m.%d %H:%M' : '%Y.%m.%d %H:%M')
 }
 
 const seenKey = (roomId: number) => `pwikit-chat-seen:${roomId}`
