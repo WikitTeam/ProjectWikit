@@ -35,7 +35,7 @@ function attachScoreTrend() {
   }
   const caption = mount.dataset.caption || ''
   mount.innerHTML = ''
-  renderTo(mount, <RatingTrend points={points} stars={false} caption={() => caption} wide />)
+  renderTo(mount, <RatingTrend points={points} stars={false} caption={() => caption} wide bars />)
 }
 
 function attachPinPicker() {
