@@ -331,7 +331,7 @@ const Template = `# Settings for pwikit. A line starting with # is an example an
 # password = ""
 # use_tls = true
 # implicit_tls = false
-# from = "wiki@example.com"
+# from = "Wiki <wiki@example.com>"
 
 [analytics]
 # google_tag_id = ""
