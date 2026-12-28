@@ -11,6 +11,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/listpages"
 	"github.com/WikitTeam/ProjectWikit/internal/page"
 	"github.com/WikitTeam/ProjectWikit/internal/pagerender"
+	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
@@ -66,6 +67,16 @@ func (h *Feed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	var article *db.Article
 	if name := query.Get("page"); name != "" {
+		views, err := repo.NewPerms(ctx, h.deps.DB).ViewsPage(user, name)
+		if err != nil {
+			h.deps.log().Error("feed", "page", name, "err", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		if !views {
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
 		found, err := h.deps.DB.ArticleByName(ctx, siteID(ctx), name)
 		if err != nil && !errors.Is(err, db.ErrNotFound) {
 			h.deps.log().Error("feed", "page", name, "err", err)

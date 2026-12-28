@@ -69,6 +69,16 @@ func (h *Preview) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, field("error", loc.T("api-bad-page-id")))
 		return
 	}
+	views, err := repo.NewPerms(r.Context(), h.deps.DB).ViewsPage(auth.FromContext(r.Context()), parsed.PageID)
+	if err != nil {
+		h.deps.log().Error("preview", "page", parsed.PageID, "err", err)
+		writeJSON(w, http.StatusInternalServerError, field("error", loc.T("api-internal-error")))
+		return
+	}
+	if !views {
+		writeJSON(w, http.StatusForbidden, field("error", loc.T("api-forbidden")))
+		return
+	}
 
 	body, styles, err := h.render(r, loc, current, parsed)
 	if err != nil {

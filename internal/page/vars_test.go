@@ -31,6 +31,7 @@ type fakeSource struct {
 	catMode   string
 	voted     bool
 	parent    *db.Article
+	hidden    map[string]bool
 	err       error
 	calls     map[string]int
 }
@@ -140,6 +141,11 @@ func (f *fakeSource) ArticleByID(id int64) (*db.Article, error) {
 		return nil, db.ErrNotFound
 	}
 	return f.parent, nil
+}
+
+func (f *fakeSource) ViewsCategory(category string, user *db.User) (bool, error) {
+	f.count("ViewsCategory")
+	return !f.hidden[category], nil
 }
 
 func testArticle() *db.Article {
@@ -814,6 +820,25 @@ func TestLookupParent(t *testing.T) {
 	}
 	if got := src.calls["ArticleByID"]; got != 1 {
 		t.Errorf("calls[ArticleByID] = %d, want 1", got)
+	}
+}
+
+func TestLookupParentInHiddenCategory(t *testing.T) {
+	src := newFakeSource()
+	src.parent = &db.Article{ID: 2, Category: "secret", Name: "box", Title: "Box"}
+	src.hidden = map[string]bool{"secret": true}
+	a := testArticle()
+	parentID := int64(2)
+	a.ParentID = &parentID
+	v := NewVars(a, nil, src, nil)
+
+	for _, name := range []string{"parent_name", "parent_category", "parent_fullname", "parent_title", "parent_title_linked"} {
+		if got, ok := v.Lookup(name); ok {
+			t.Errorf("Lookup(%q) = %q, true, want false", name, got)
+		}
+	}
+	if err := v.Err(); err != nil {
+		t.Errorf("Err() = %v, want nil", err)
 	}
 }
 

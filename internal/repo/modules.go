@@ -3,6 +3,8 @@ package repo
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
@@ -60,6 +62,10 @@ func HiddenCategoriesOn(ctx context.Context, d *db.DB, s *db.Site, user *db.User
 		}
 	}
 	return hidden, nil
+}
+
+func Hides(hidden []string, category string) bool {
+	return slices.ContainsFunc(hidden, func(name string) bool { return strings.EqualFold(name, category) })
 }
 
 func (m moduleData) TagIDsByName(categorySlug, name string) ([]int64, error) {

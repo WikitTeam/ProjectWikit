@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/perms"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
+	"github.com/WikitTeam/ProjectWikit/internal/wikidot"
 )
 
 const (
@@ -184,6 +186,23 @@ func (p *Perms) Category(name string) (*perms.Object, error) {
 		return nil, err
 	}
 	return &perms.Object{Overrides: overrides}, nil
+}
+
+func (p *Perms) ViewsCategory(subject perms.Subject, category string) (bool, error) {
+	object, err := p.Category(category)
+	if err != nil {
+		return false, err
+	}
+	return perms.Resolve(subject, object).Has(perms.ViewArticles), nil
+}
+
+func (p *Perms) ViewsPage(u *db.User, fullName string) (bool, error) {
+	subject, err := p.Subject(u, time.Now())
+	if err != nil {
+		return false, err
+	}
+	category, _ := wikidot.Split(strings.ToLower(fullName))
+	return p.ViewsCategory(subject, category)
 }
 
 func (p *Perms) ForumSection(s *db.ForumSection) *perms.Object {

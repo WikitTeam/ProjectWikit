@@ -24,6 +24,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/proxyheader"
 	"github.com/WikitTeam/ProjectWikit/internal/quota"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
+	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/roles"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
 	"github.com/WikitTeam/ProjectWikit/internal/storage"
@@ -157,6 +158,13 @@ func (h *Handler) answer(r *http.Request, loc *i18n.Localizer, parsed call) (str
 
 	var article *db.Article
 	if parsed.PageID != "" {
+		views, err := repo.NewPerms(ctx, h.deps.DB).ViewsPage(user, parsed.PageID)
+		if err != nil {
+			return "", 0, err
+		}
+		if !views {
+			return field("error", loc.T("api-forbidden")), http.StatusForbidden, nil
+		}
 		found, err := h.deps.DB.ArticleByName(ctx, siteID(ctx), parsed.PageID)
 		if errors.Is(err, db.ErrNotFound) {
 			return field("error", loc.T("api-page-not-found")), http.StatusNotFound, nil

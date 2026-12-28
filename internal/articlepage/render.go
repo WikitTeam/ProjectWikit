@@ -642,8 +642,15 @@ func (h *Handler) breadcrumbs(req *request) ([]shell.Breadcrumb, error) {
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := repo.HiddenCategories(req.ctx, h.deps.DB, req.user)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]shell.Breadcrumb, 0, len(chain))
 	for i := range chain {
+		if repo.Hides(hidden, chain[i].Category) {
+			continue
+		}
 		out = append(out, shell.Breadcrumb{URL: "/" + chain[i].FullName(), Title: chain[i].Title})
 	}
 	return out, nil

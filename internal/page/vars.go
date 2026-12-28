@@ -37,6 +37,7 @@ type VarSource interface {
 	CategoryRatingMode(category string) (string, error)
 	HasVoted(articleID int64, userID *int64) (bool, error)
 	ArticleByID(id int64) (*db.Article, error)
+	ViewsCategory(category string, user *db.User) (bool, error)
 	CategoryForm(category string) (*form.Definition, error)
 	ChildCount(articleID int64) (int, error)
 	CommentCount(articleID int64) (int, error)
@@ -517,9 +518,19 @@ func (v *Vars) parentVar(name string) (string, bool) {
 		if err != nil {
 			return "", v.notFoundOrFail(err)
 		}
+		views, err := v.src.ViewsCategory(parent.Category, v.user)
+		if err != nil {
+			return "", v.fail(err)
+		}
+		if !views {
+			parent = nil
+		}
 		v.parent, v.parentDone = parent, true
 	}
 	p := v.parent
+	if p == nil {
+		return "", false
+	}
 	switch name {
 	case "parent_name":
 		return p.Name, true

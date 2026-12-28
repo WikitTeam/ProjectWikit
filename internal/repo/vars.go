@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/WikitTeam/ProjectWikit/internal/db"
 	"github.com/WikitTeam/ProjectWikit/internal/form"
@@ -23,6 +24,15 @@ var _ page.VarSource = (*VarSource)(nil)
 
 func NewVarSource(ctx context.Context, d *db.DB, site *db.Site) *VarSource {
 	return &VarSource{ctx: ctx, db: d, site: site, forms: newFormLoader(ctx, d)}
+}
+
+func (s *VarSource) ViewsCategory(category string, user *db.User) (bool, error) {
+	resolver := NewPermsOn(s.ctx, s.db, s.site)
+	subject, err := resolver.Subject(user, time.Now())
+	if err != nil {
+		return false, err
+	}
+	return resolver.ViewsCategory(subject, category)
 }
 
 func (s *VarSource) LatestSource(articleID int64) (string, error) {

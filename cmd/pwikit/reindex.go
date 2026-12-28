@@ -17,6 +17,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
 	"github.com/WikitTeam/ProjectWikit/internal/repo"
+	"github.com/WikitTeam/ProjectWikit/internal/site"
 )
 
 func reindex(args []string) error {
@@ -69,8 +70,9 @@ func reindexEach(ctx context.Context, conn *db.DB, p *paths.Paths, sidecar strin
 
 	for _, current := range sites {
 		loc := bundle.Localizer(current.Language)
-		store := cliRepository{data: repo.New(ctx, conn, printuser.New(loc, sharedIcons(p)), repo.Options{Loc: loc})}
-		written, err := reindexSite(ctx, conn, engine, store, loc, current)
+		onSite := site.WithSite(ctx, current)
+		store := cliRepository{data: repo.New(onSite, conn, printuser.New(loc, sharedIcons(p)), repo.Options{Loc: loc, Site: current})}
+		written, err := reindexSite(onSite, conn, engine, store, loc, current)
 		if err != nil {
 			return err
 		}

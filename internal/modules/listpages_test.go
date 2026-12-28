@@ -152,6 +152,8 @@ func (nopVars) SiteTitle() string { return "" }
 
 func (nopVars) SiteDomain() string { return "" }
 
+func (nopVars) ViewsCategory(string, *db.User) (bool, error) { return true, nil }
+
 func (nopVars) ChildCount(int64) (int, error) { return 0, nil }
 
 func (nopVars) CommentCount(int64) (int, error)                  { return 0, nil }

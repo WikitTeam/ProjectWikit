@@ -179,12 +179,20 @@ func (h *Articles) links(r *http.Request, _ *i18n.Localizer, name string) (strin
 		return "", 0, err
 	}
 
+	user := auth.FromContext(ctx)
+	hiddenHere, err := repo.HiddenCategories(ctx, h.deps.DB, user)
+	if err != nil {
+		return "", 0, err
+	}
 	children, err := h.deps.DB.ArticleChildren(ctx, article.ID)
 	if err != nil {
 		return "", 0, err
 	}
 	kids := make(wikijson.Array, 0, len(children))
 	for i := range children {
+		if repo.Hides(hiddenHere, children[i].Category) {
+			continue
+		}
 		kids = append(kids, linkRecord(children[i].FullName(), children[i].Title, true))
 	}
 
@@ -197,6 +205,7 @@ func (h *Articles) links(r *http.Request, _ *i18n.Localizer, name string) (strin
 	for _, link := range links {
 		refs[link.FromSite] = append(refs[link.FromSite], strings.ToLower(link.From))
 	}
+	hidden := map[int64][]string{here: hiddenHere}
 	titles := map[int64]map[string]string{}
 	for site, names := range refs {
 		if titles[site], err = h.deps.DB.ArticleTitles(ctx, site, names); err != nil {
@@ -212,11 +221,22 @@ func (h *Articles) links(r *http.Request, _ *i18n.Localizer, name string) (strin
 		for i := range all {
 			others[all[i].ID] = &all[i]
 		}
+		for id := range refs {
+			if other, ok := others[id]; ok && id != here {
+				if hidden[id], err = repo.HiddenCategoriesOn(ctx, h.deps.DB, other, user); err != nil {
+					return "", 0, err
+				}
+			}
+		}
 	}
 
 	includes, plain := wikijson.Array{}, wikijson.Array{}
 	for _, link := range links {
 		from := strings.ToLower(link.From)
+		category, _ := wikidot.Split(from)
+		if repo.Hides(hidden[link.FromSite], category) {
+			continue
+		}
 		title, exists := titles[link.FromSite][from]
 		if !exists {
 			title = from

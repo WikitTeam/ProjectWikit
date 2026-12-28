@@ -66,6 +66,10 @@ func (r *Repository) PageInfo(refs []string) ([]renderer.PartialPageInfo, error)
 	if err != nil {
 		return nil, err
 	}
+	views, err := r.viewable(refs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]renderer.PartialPageInfo, 0, len(titles))
 	for _, ref := range refs {
 		title, ok := titles[ref]
@@ -74,9 +78,37 @@ func (r *Repository) PageInfo(refs []string) ([]renderer.PartialPageInfo, error)
 			// exists=false; ftml treats an absent entry as a red link.
 			continue
 		}
-		out = append(out, renderer.PartialPageInfo{FullName: ref, Title: &title, Exists: true})
+		info := renderer.PartialPageInfo{FullName: ref, Exists: true}
+		if views(ref) {
+			info.Title = &title
+		}
+		out = append(out, info)
 	}
 	return out, nil
+}
+
+func (r *Repository) viewable(refs []string) (func(string) bool, error) {
+	resolver := NewPermsOn(r.ctx, r.db, r.opts.Site)
+	subject, err := resolver.Subject(r.opts.User, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	byCategory := map[string]bool{}
+	for _, ref := range refs {
+		category, _ := wikidot.Split(strings.ToLower(ref))
+		if _, done := byCategory[category]; done {
+			continue
+		}
+		ok, err := resolver.ViewsCategory(subject, category)
+		if err != nil {
+			return nil, err
+		}
+		byCategory[category] = ok
+	}
+	return func(ref string) bool {
+		category, _ := wikidot.Split(strings.ToLower(ref))
+		return byCategory[category]
+	}, nil
 }
 
 func (r *Repository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
@@ -90,12 +122,16 @@ func (r *Repository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.Fetc
 	if err != nil {
 		return nil, err
 	}
+	views, err := r.viewable(names)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]renderer.FetchedPage, 0, len(refs))
 	for _, ref := range refs {
 		page := renderer.FetchedPage{FullName: ref.FullName}
 		slug, name := wikidot.SplitSiteRef(ref.FullName)
 		if slug == "" {
-			if source, ok := sources[ref.FullName]; ok {
+			if source, ok := sources[ref.FullName]; ok && views(ref.FullName) {
 				page.Content = &source
 			}
 			out = append(out, page)
