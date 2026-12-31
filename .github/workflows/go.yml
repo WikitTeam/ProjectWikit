@@ -10,8 +10,6 @@ on:
       - "internal/migrate/sql/**"
       - "internal/i18n/locales/**"
       - "internal/**/templates/**"
-      - "ftml/**"
-      - "ftml-capi/**"
       - ".github/workflows/go.yml"
 
 permissions:
@@ -42,7 +40,7 @@ jobs:
           fi
 
       - name: Vet
-        run: go vet -tags nocgo ./...
+        run: go vet ./...
 
   migrations:
     name: migration declarations
@@ -55,7 +53,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Every migration declares whether older releases can run on it
-        run: go test -tags nocgo -run TestEveryMigrationDeclaresCompatibility ./internal/migrate
+        run: go test -run TestEveryMigrationDeclaresCompatibility ./internal/migrate
 
   test:
     name: build and test
@@ -67,26 +65,8 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ftml-capi
-
-      - name: Build the ftml library
-        working-directory: ftml-capi
-        run: cargo build --release
-
-      - name: Prepare the ftml library for linking
-        run: go run ./tools/ftmllib -install
-
       - name: Build
-        run: |
-          go build ./...
-          go build -tags nocgo ./...
-
-      - name: Vet with cgo
-        run: go vet ./...
+        run: go build ./...
 
       - name: Test
         run: go test -p 1 ./...

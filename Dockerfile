@@ -13,20 +13,14 @@ COPY static/ /src/static/
 RUN yarn build
 
 FROM golang:1.26-bookworm AS build
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -c llvm-tools
-ENV PATH=/root/.cargo/bin:$PATH
 WORKDIR /src
-COPY ftml/ ftml/
-COPY ftml-capi/ ftml-capi/
-RUN cd ftml-capi && cargo build --release
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=frontend /src/static/ static/
 COPY --from=frontend /src/frontend/node_modules/ frontend/node_modules/
-RUN go run ./tools/ftmllib -install
 ARG VERSION=v0.0.0-dev
-RUN CGO_ENABLED=1 go build -tags assets -trimpath \
+RUN CGO_ENABLED=0 go build -tags assets -trimpath \
       -ldflags "-s -w -X github.com/WikitTeam/ProjectWikit/internal/version.Release=${VERSION}" \
       -o /out/pwikit ./cmd/pwikit \
  && go run ./tools/notices -tags assets -version "${VERSION}" -out /out/NOTICE \
@@ -36,7 +30,7 @@ RUN CGO_ENABLED=1 go build -tags assets -trimpath \
 FROM scratch AS binary
 COPY --from=build /out/pwikit /pwikit
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot
 LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later"
 COPY --from=build /out/pwikit /usr/local/bin/pwikit
 COPY --from=build /out/LICENSE /out/NOTICE /usr/share/doc/pwikit/

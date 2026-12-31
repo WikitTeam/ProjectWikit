@@ -28,14 +28,6 @@ const (
 	rule       = "================================================================================"
 )
 
-var rustTargets = map[string]string{
-	"linux/amd64":   "x86_64-unknown-linux-gnu",
-	"linux/arm64":   "aarch64-unknown-linux-gnu",
-	"darwin/amd64":  "x86_64-apple-darwin",
-	"darwin/arm64":  "aarch64-apple-darwin",
-	"windows/amd64": "x86_64-pc-windows-gnu",
-}
-
 var licenseName = regexp.MustCompile(`(?i)^(licen[cs]e|copying|copyright|notice|patents|unlicense)([-._][a-z0-9-]+)*(\.(txt|md|markdown|rst))?$`)
 
 var apacheText = regexp.MustCompile(`^\s*Apache License\s+Version 2\.0, January 2004`)
@@ -73,7 +65,6 @@ func run(args []string) error {
 		}
 		return err
 	}
-	target := *goos + "/" + *goarch
 
 	var w writer
 	notice, err := os.ReadFile("NOTICE")
@@ -100,19 +91,6 @@ func run(args []string) error {
 	}
 	w.section("Go modules compiled into pwikit")
 	for _, e := range goEntries {
-		w.entry(e)
-	}
-
-	triple, ok := rustTargets[target]
-	if !ok {
-		return fmt.Errorf("no Rust target for %s", target)
-	}
-	rustEntries, err := rustCrates(triple)
-	if err != nil {
-		return err
-	}
-	w.section("Rust crates linked into pwikit through ftml")
-	for _, e := range rustEntries {
 		w.entry(e)
 	}
 
@@ -211,7 +189,7 @@ func (w *writer) manual(section, name string) error {
 func goModules(goos, goarch, tags string) ([]entry, error) {
 	cmd := exec.Command("go", "list", "-deps", "-tags", tags, "-f",
 		"{{if .Standard}}std{{else if .Module}}{{.Module.Path}}\t{{.Module.Version}}\t{{.Module.Dir}}\t{{.Dir}}{{end}}", "./cmd/pwikit")
-	cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+goarch, "CGO_ENABLED=1")
+	cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+goarch, "CGO_ENABLED=0")
 	cmd.Stderr = os.Stderr
 	listed, err := cmd.Output()
 	if err != nil {
@@ -286,90 +264,6 @@ func goModules(goos, goarch, tags string) ([]entry, error) {
 		}
 		out = append(out, e)
 	}
-	return out, nil
-}
-
-func rustCrates(triple string) ([]entry, error) {
-	cmd := exec.Command("cargo", "metadata", "--format-version", "1", "--filter-platform", triple,
-		"--manifest-path", filepath.Join("ftml-capi", "Cargo.toml"))
-	cmd.Stderr = os.Stderr
-	data, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("cargo metadata: %w", err)
-	}
-	var meta struct {
-		Packages []struct {
-			ID           string  `json:"id"`
-			Name         string  `json:"name"`
-			Version      string  `json:"version"`
-			License      string  `json:"license"`
-			Source       *string `json:"source"`
-			ManifestPath string  `json:"manifest_path"`
-			Targets      []struct {
-				Kind []string `json:"kind"`
-			} `json:"targets"`
-		} `json:"packages"`
-		Resolve struct {
-			Root  string `json:"root"`
-			Nodes []struct {
-				ID   string `json:"id"`
-				Deps []struct {
-					Pkg      string `json:"pkg"`
-					DepKinds []struct {
-						Kind *string `json:"kind"`
-					} `json:"dep_kinds"`
-				} `json:"deps"`
-			} `json:"nodes"`
-		} `json:"resolve"`
-	}
-	if err := json.Unmarshal(data, &meta); err != nil {
-		return nil, err
-	}
-
-	deps := map[string][]string{}
-	for _, n := range meta.Resolve.Nodes {
-		for _, d := range n.Deps {
-			for _, k := range d.DepKinds {
-				if k.Kind == nil {
-					deps[n.ID] = append(deps[n.ID], d.Pkg)
-					break
-				}
-			}
-		}
-	}
-	procMacro := map[string]bool{}
-	for _, p := range meta.Packages {
-		for _, t := range p.Targets {
-			for _, k := range t.Kind {
-				if k == "proc-macro" {
-					procMacro[p.ID] = true
-				}
-			}
-		}
-	}
-
-	linked := map[string]bool{}
-	var walk func(id string)
-	walk = func(id string) {
-		for _, dep := range deps[id] {
-			if linked[dep] || procMacro[dep] {
-				continue
-			}
-			linked[dep] = true
-			walk(dep)
-		}
-	}
-	walk(meta.Resolve.Root)
-
-	var out []entry
-	for _, p := range meta.Packages {
-		if !linked[p.ID] || p.Source == nil {
-			continue
-		}
-		dir := filepath.Dir(p.ManifestPath)
-		out = append(out, entry{title: p.Name + " " + p.Version, declared: p.License, texts: licenseFiles(dir, dir, true)})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].title < out[j].title })
 	return out, nil
 }
 
