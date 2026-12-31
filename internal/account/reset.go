@@ -19,6 +19,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
 	"github.com/WikitTeam/ProjectWikit/internal/shell"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
+	"github.com/WikitTeam/ProjectWikit/internal/throttle"
 	"github.com/WikitTeam/ProjectWikit/internal/token"
 )
 
@@ -46,12 +47,17 @@ const (
 )
 
 type ResetHandler struct {
-	deps Deps
+	deps  Deps
+	mails *throttle.Window
 }
+
+const resetMailPause = 5 * time.Minute
 
 var _ http.Handler = (*ResetHandler)(nil)
 
-func NewReset(d Deps) *ResetHandler { return &ResetHandler{deps: d} }
+func NewReset(d Deps) *ResetHandler {
+	return &ResetHandler{deps: d, mails: throttle.New(1, resetMailPause)}
+}
 
 func (h *ResetHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodPost {
@@ -234,6 +240,11 @@ func (h *ResetHandler) request(r *http.Request, loc *i18n.Localizer, current *db
 	hash, _, _, err := h.deps.DB.ResetFields(ctx, user.ID)
 	if err != nil {
 		return "", err
+	}
+	// The hash still goes back so the waiting page behaves exactly as if a
+	// mail had been sent.
+	if !h.mails.Take(lower(email), time.Now()) {
+		return hash, nil
 	}
 	value, err := h.resetValue(ctx, user)
 	if err != nil {
