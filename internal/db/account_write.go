@@ -283,6 +283,30 @@ func (d *DB) CreateTicket(ctx context.Context, siteID int64, kind, subject, body
 	return id, nil
 }
 
+var qHasPendingTicket = register("HasPendingTicket", `
+SELECT EXISTS (SELECT 1 FROM web_userticket WHERE site_id = $1 AND author_id = $2 AND kind = $3 AND status = 'pending')`)
+
+func (d *DB) HasPendingTicket(ctx context.Context, siteID, authorID int64, kind string) (bool, error) {
+	var found bool
+	if err := d.pool.QueryRow(ctx, qHasPendingTicket, siteID, authorID, kind).Scan(&found); err != nil {
+		return false, fmt.Errorf("find pending %s by %d: %w", kind, authorID, err)
+	}
+	return found, nil
+}
+
+var qTicketLoad = register("TicketLoad", `
+SELECT count(*) FILTER (WHERE kind = $3 AND status = 'pending'), max(created_at)
+FROM web_userticket WHERE site_id = $1 AND author_id = $2`)
+
+func (d *DB) TicketLoad(ctx context.Context, siteID, authorID int64, kind string) (int, *time.Time, error) {
+	var open int
+	var last *time.Time
+	if err := d.pool.QueryRow(ctx, qTicketLoad, siteID, authorID, kind).Scan(&open, &last); err != nil {
+		return 0, nil, fmt.Errorf("count tickets by %d: %w", authorID, err)
+	}
+	return open, last, nil
+}
+
 // The name is compared twice because an archive keeps whatever spelling the
 // other site displayed, while a local name is already canonical.
 var qUserToClaim = register("UserToClaim", `

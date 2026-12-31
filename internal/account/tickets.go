@@ -16,6 +16,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/quiz"
 	"github.com/WikitTeam/ProjectWikit/internal/repo"
 	"github.com/WikitTeam/ProjectWikit/internal/site"
+	"github.com/WikitTeam/ProjectWikit/internal/throttle"
 	"github.com/WikitTeam/ProjectWikit/internal/wikijson"
 )
 
@@ -28,15 +29,24 @@ const (
 const (
 	maxTicketSubject = 200
 	maxTicketBody    = 20000
+
+	maxOpenTickets = 5
+	ticketPause    = time.Minute
+
+	maxPasswordGuesses = 5
+	passwordGuessSpan  = time.Hour
 )
 
 type TicketHandler struct {
-	deps Deps
+	deps    Deps
+	guesses *throttle.Window
 }
 
 var _ http.Handler = (*TicketHandler)(nil)
 
-func NewTickets(d Deps) *TicketHandler { return &TicketHandler{deps: d} }
+func NewTickets(d Deps) *TicketHandler {
+	return &TicketHandler{deps: d, guesses: throttle.New(maxPasswordGuesses, passwordGuessSpan)}
+}
 
 func (h *TicketHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -83,10 +93,27 @@ func (h *TicketHandler) submit(w http.ResponseWriter, r *http.Request) {
 	if kind != db.TicketKind && kind != db.MembershipApplyKind {
 		kind = db.TicketKind
 	}
+	now := time.Now()
+	open, last, err := h.deps.DB.TicketLoad(ctx, siteID(ctx), user.ID, kind)
+	if err != nil {
+		h.deps.logger().Error("count tickets", "user", user.ID, "err", err)
+		back(w, r, "applied", "failed")
+		return
+	}
+	switch {
+	case kind == db.MembershipApplyKind && open > 0:
+		back(w, r, "applied", "failed")
+		return
+	case open >= maxOpenTickets:
+		back(w, r, "applied", "too-many")
+		return
+	case last != nil && now.Sub(*last) < ticketPause:
+		back(w, r, "applied", "too-soon")
+		return
+	}
 	subject := clip(strings.TrimSpace(r.PostFormValue("subject")), maxTicketSubject)
 	page := strings.TrimSpace(r.PostFormValue("page"))
 
-	now := time.Now()
 	id, err := h.deps.DB.CreateTicket(ctx, siteID(ctx), kind, subject, body, page, user.ID, now)
 	if err != nil {
 		h.deps.logger().Error("submit ticket", "user", user.ID, "err", err)
@@ -130,8 +157,15 @@ func (h *TicketHandler) membership(w http.ResponseWriter, r *http.Request, curre
 		back(w, r, "membership", "failed")
 		return
 	}
+	key := strconv.FormatInt(current.ID, 10) + ":" + strconv.FormatInt(user.ID, 10)
+	now := time.Now()
+	if h.guesses.Full(key, now) {
+		back(w, r, "membership", "locked")
+		return
+	}
 	given := r.PostFormValue("password")
 	if subtle.ConstantTimeCompare([]byte(given), []byte(current.MembershipPassword)) != 1 {
+		h.guesses.Add(key, now)
 		back(w, r, "membership", "failed")
 		return
 	}

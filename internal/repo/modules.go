@@ -529,6 +529,10 @@ func (m moduleData) QuizAttempts(userID int64) ([]quiz.Attempt, error) {
 	return m.repo.db.QuizAttempts(m.repo.ctx, m.repo.siteID(), userID)
 }
 
+func (m moduleData) HasPendingTicket(userID int64, kind string) (bool, error) {
+	return m.repo.db.HasPendingTicket(m.repo.ctx, m.repo.siteID(), userID, kind)
+}
+
 func (m moduleData) SearchForum(f db.ForumSearchFilter, offset, limit int) ([]db.ForumSearchHit, error) {
 	return m.repo.db.SearchForum(m.repo.ctx, m.repo.siteID(), f, offset, limit)
 }

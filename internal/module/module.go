@@ -125,6 +125,7 @@ type Data interface {
 	RatingTrend(articleID int64, average bool) ([]db.TrendPoint, error)
 	SearchForum(f db.ForumSearchFilter, offset, limit int) ([]db.ForumSearchHit, error)
 	QuizAttempts(userID int64) ([]quiz.Attempt, error)
+	HasPendingTicket(userID int64, kind string) (bool, error)
 
 	PostLikeCounts(postIDs []int64) (map[int64]int, error)
 	PostsLikedBy(userID int64, postIDs []int64) (map[int64]bool, error)

@@ -1,7 +1,7 @@
 import React from 'react'
 import { setLanguage } from '~util/i18n'
 import { renderTo } from '~util/react-render-into'
-import { showErrorModal } from '~util/wikidot-modal'
+import { showErrorModal, showInfoModal } from '~util/wikidot-modal'
 import { makeButtons } from './articles/buttons'
 import { makeCodeBlock } from './articles/codeblock'
 import { makeDate } from './articles/date'
@@ -71,6 +71,18 @@ function makeSignupClosed() {
   })
 }
 
+function makeSubmittedPopup() {
+  document.querySelectorAll('.success-block[data-popup]').forEach((node: HTMLElement) => {
+    const suffix = '/' + node.dataset.popup + '/ok'
+    showInfoModal(node.textContent!.trim())
+    node.remove()
+    const path = location.pathname.replace(/\/$/, '')
+    if (path.endsWith(suffix)) {
+      history.replaceState(history.state, '', (path.slice(0, -suffix.length) || '/') + location.search + location.hash)
+    }
+  })
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('#create-new-page').forEach((node: HTMLElement) => renderTo(node, <Page404 {...JSON.parse(node.dataset.config!)} />))
   document
@@ -94,6 +106,7 @@ window.addEventListener('DOMContentLoaded', () => {
   attachProfileActivity()
   makeTopBar()
   makeSignupClosed()
+  makeSubmittedPopup()
 
   // add new things here!
   const processNode = (node: HTMLElement) => {

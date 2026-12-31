@@ -41,6 +41,16 @@ func renderApplicationForm(env module.Env, params map[string]string, _ string) (
 		b.WriteString(noticeBlock(env.Text("module-applicationform-login")))
 		return b.String(), nil
 	}
+	if kind == kindMembershipApply && env.Data != nil {
+		pending, err := env.Data.HasPendingTicket(env.User.ID, kindMembershipApply)
+		if err != nil {
+			return "", err
+		}
+		if pending {
+			b.WriteString(noticeBlock(env.Text("module-applicationform-pending")))
+			return b.String(), nil
+		}
+	}
 
 	source := ""
 	if pc.Article != nil {
@@ -113,10 +123,12 @@ func noticeBlock(text string) string {
 func submittedNotice(env module.Env, pc *page.Context, key string) string {
 	switch pc.PathParams.Get(key) {
 	case "ok":
-		return `<div class="success-block"><p>` +
+		return `<div class="success-block" data-popup="` + key + `"><p>` +
 			escape.HTML(env.Text("module-"+key+"-ok")) + `</p></div>` + "\n"
 	case "":
 		return ""
+	case "too-many", "too-soon", "locked":
+		return noticeBlock(env.Text("module-" + key + "-" + pc.PathParams.Get(key)))
 	default:
 		return noticeBlock(env.Text("module-" + key + "-failed"))
 	}
