@@ -46,7 +46,6 @@ Options:
   -domain          the domain an imported site gets here, when one site is imported
   -media-domain    the files domain an imported site gets here, when one site is imported
   -staging         an empty database to unpack the backup into while importing
-  -sidecar         the ftml sidecar import indexes the new pages with; defaults to the linked-in ftml
 `)
 		return errors.New("unknown backup subcommand")
 	}
@@ -66,7 +65,6 @@ Options:
 	staging := fs.String("staging", "", "an empty database to unpack the backup into while importing")
 	dataDir := fs.String("data-dir", "", "state directory; defaults to the directory holding the executable")
 	database := fs.String("database", os.Getenv(envDatabase), "PostgreSQL connection string")
-	sidecar := fs.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary; without it the linked-in ftml is used")
 	loose, err := parseMixed(fs, args[1:])
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -117,7 +115,7 @@ Options:
 				only = append(only, s)
 			}
 		}
-		return importBackup(loose[0], dsn, files, p, *sidecar, *noSafety, backup.ImportOptions{
+		return importBackup(loose[0], dsn, files, p, *noSafety, backup.ImportOptions{
 			Staging: *staging, Sites: only, Slug: *newSlug, Domain: *newDomain, MediaDomain: *newMedia,
 		})
 	}
@@ -286,7 +284,7 @@ func size(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGT"[exp])
 }
 
-func importBackup(name, dsn string, files *storage.Set, p *paths.Paths, sidecar string, noSafety bool, opts backup.ImportOptions) error {
+func importBackup(name, dsn string, files *storage.Set, p *paths.Paths, noSafety bool, opts backup.ImportOptions) error {
 	if !noSafety {
 		safety := filepath.Join(p.Backups(), "before-import-"+backup.DefaultName(time.Now(), ""))
 		fmt.Println("backing up the current state first")
@@ -307,7 +305,7 @@ func importBackup(name, dsn string, files *storage.Set, p *paths.Paths, sidecar 
 	if len(result.Sites) == 0 {
 		return err
 	}
-	if indexErr := reindexImported(dsn, p, sidecar, result.Sites); indexErr != nil {
+	if indexErr := reindexImported(dsn, p, result.Sites); indexErr != nil {
 		return errors.Join(err, fmt.Errorf("the imported sites are not indexed yet, run pwikit reindex for each: %w", indexErr))
 	}
 	return err
@@ -315,7 +313,7 @@ func importBackup(name, dsn string, files *storage.Set, p *paths.Paths, sidecar 
 
 // An imported site's index and links were worked out where it came from, under
 // the slug and domain it had there, so they are rebuilt here.
-func reindexImported(dsn string, p *paths.Paths, sidecar string, imported []backup.ImportedSite) error {
+func reindexImported(dsn string, p *paths.Paths, imported []backup.ImportedSite) error {
 	ctx := context.Background()
 	conn, err := db.Open(ctx, dsn)
 	if err != nil {
@@ -330,5 +328,5 @@ func reindexImported(dsn string, p *paths.Paths, sidecar string, imported []back
 		}
 		sites = append(sites, current)
 	}
-	return reindexEach(ctx, conn, p, sidecar, sites)
+	return reindexEach(ctx, conn, p, sites)
 }

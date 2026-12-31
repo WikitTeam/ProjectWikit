@@ -180,8 +180,8 @@ type Env struct {
 	User *db.User
 	Data Data
 
-	// Render runs the wikitext a module produced through ftml. A module that
-	// lists pages has to, since what it writes is source and not markup.
+	// A module that lists pages renders what it wrote, since that is source and
+	// not markup.
 	Render func(source string, pc *page.Context) (string, error)
 
 	RenderMessage func(source string) (string, error)

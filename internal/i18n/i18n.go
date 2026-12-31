@@ -154,6 +154,15 @@ func (l *Localizer) T(id string, args ...any) string {
 	return id
 }
 
+func (l *Localizer) Has(id string) bool {
+	for _, lang := range []string{l.lang, FallbackLanguage, DefaultLanguage} {
+		if _, ok := l.bundle.catalogs[lang][id]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 func Normalize(lang string) string {
 	return strings.ToLower(strings.TrimSpace(lang))
 }

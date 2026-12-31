@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+
 	"strings"
 	"testing"
 
@@ -14,7 +14,6 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/page"
 	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
-	"github.com/WikitTeam/ProjectWikit/internal/renderer/sidecar"
 )
 
 const (
@@ -55,20 +54,12 @@ func countPagesCases() []countPagesCase {
 }
 
 func TestCountPagesMatchesGolden(t *testing.T) {
-	bin := os.Getenv(sidecar.EnvBinary)
-	if bin == "" {
-		t.Skipf("%s not set, skipping the count test", sidecar.EnvBinary)
-	}
 	ctx := context.Background()
 	d := testDB(t)
 	users, loc := testUsers(t)
 	cases := countPagesCases()
 
-	rend, err := sidecar.New(bin)
-	if err != nil {
-		t.Fatalf("sidecar.New(%q) err = %v, want nil", bin, err)
-	}
-	t.Cleanup(func() { rend.Close() })
+	rend := renderer.Wikitm{}
 
 	site, err := d.SiteByHosts(ctx, []string{"localhost"})
 	if err != nil {

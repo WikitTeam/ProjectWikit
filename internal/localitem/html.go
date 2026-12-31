@@ -7,6 +7,7 @@ import (
 
 	"github.com/WikitTeam/ProjectWikit/internal/page"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
+	wikitm "github.com/WikitTeam/wikit-markup"
 )
 
 func (h *handler) html(req *request, rest string) (item, error) {
@@ -23,14 +24,12 @@ func (h *handler) html(req *request, rest string) (item, error) {
 	pc := page.NewContext(req.article, req.article, req.params, req.user)
 	cb := req.env.Callbacks(vars, pc)
 
-	// A block can live on an included page. The text render is the pass that
-	// pulls those in, so the blocks are collected off it.
-	result, err := req.env.Text(req.source, info, cb, renderer.ModeSystem)
+	parts, err := req.env.CodeAndHTML(req.source, info, cb, renderer.ModeSystem)
 	if err != nil {
 		return item{}, err
 	}
 
-	block, ok := blockByHash(result.HTML, hash)
+	block, ok := blockByHash(parts.HTML, hash)
 	if !ok {
 		return missing(noHTML), nil
 	}
@@ -38,7 +37,7 @@ func (h *handler) html(req *request, rest string) (item, error) {
 	if err != nil {
 		return item{}, err
 	}
-	return found(htmlMime, prepend+block), nil
+	return found(htmlMime, wikitm.FrameScript(id)+prepend+block), nil
 }
 
 func blockByHash(blocks []string, hash string) (string, bool) {

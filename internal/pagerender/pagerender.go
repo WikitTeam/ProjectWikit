@@ -70,8 +70,6 @@ func (e *Env) Text(source string, info renderer.PageInfo, cb *callbacks.Callback
 	return e.deps.Engine.RenderText(e.ctx, source, info, cb, mode)
 }
 
-// ftml answers with the pages a source pulls in and the pages it points at, in
-// that order. Handing the two back swapped would invert every backlink on the site.
 func (e *Env) Backlinks(source string, info renderer.PageInfo, cb *callbacks.Callbacks) ([]db.ArticleLink, error) {
 	result, err := e.deps.Engine.CollectBacklinks(e.ctx, source, info, cb, renderer.ModeSystem)
 	if err != nil {
@@ -121,6 +119,7 @@ func (e *Env) PageInfo(source *db.Article) (renderer.PageInfo, error) {
 	}
 	info.Page = source.Name
 	info.Category = source.Category
+	info.Exists = true
 	tags, err := e.deps.DB.ArticleTagNames(e.ctx, source.ID)
 	if err != nil {
 		return renderer.PageInfo{}, err

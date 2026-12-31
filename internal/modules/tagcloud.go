@@ -111,14 +111,14 @@ func tagCloudByCategory(tags []db.CloudTag, scale tagScale, target string) strin
 		group := byCategory[id]
 		head := group[0]
 
-		b.WriteString("\n                    " + `<div class="w-collapsible collapsible-block">` +
+		b.WriteString("\n                    " + `<div class="collapsible-block">` +
 			"\n                        " + `<div class="collapsible-block-folded" style="display: none;">` +
-			"\n                            " + `<h2 class="collapsible-block-link"><a href="javascript:;">+ ` +
+			"\n                            " + `<h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ ` +
 			tagCategoryLabel(head) + `</a></h2>` +
 			"\n                        </div>" +
 			"\n                        " + `<div class="collapsible-block-unfolded" style="display: block;">` +
 			"\n                            " + `<div class="collapsible-block-unfolded-link">` +
-			"\n                                " + `<h2 class="collapsible-block-link"><a href="javascript:;">- ` +
+			"\n                                " + `<h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- ` +
 			tagCategoryLabel(head) + `</a></h2>` +
 			"\n                            </div>" +
 			"\n                            " + `<div class="collapsible-block-content">` +

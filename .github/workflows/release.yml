@@ -72,17 +72,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Install the Rust toolchain
-        if: runner.os == 'macOS'
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install the Rust toolchain for the GNU linker
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
-          gcc --version
-
       - name: Build the package
         if: runner.os != 'Linux'
         shell: bash
@@ -91,9 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: pwikit-${{ matrix.platform }}
-          path: |
-            dist/pwikit-*
-            dist/libftml_capi-*
+          path: dist/pwikit-*
           if-no-files-found: error
           retention-days: 14
 

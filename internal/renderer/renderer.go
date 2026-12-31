@@ -30,11 +30,7 @@ type PageInfo struct {
 	Rating      float64
 	Tags        []string
 	Language    string
-}
-
-type IncludeRef struct {
-	FullName  string
-	Variables map[string]string
+	Exists      bool
 }
 
 type FetchedPage struct {
@@ -66,29 +62,6 @@ type Parts struct {
 	HTML []string
 }
 
-type ExpressionKind uint8
-
-const (
-	ExprNone ExpressionKind = iota
-	ExprString
-	ExprBool
-	ExprFloat
-	ExprInt
-)
-
-type ExpressionResult struct {
-	Kind  ExpressionKind
-	Str   string
-	Bool  bool
-	Float float64
-	Int   int64
-}
-
-func StringExpr(v string) ExpressionResult { return ExpressionResult{Kind: ExprString, Str: v} }
-func BoolExpr(v bool) ExpressionResult     { return ExpressionResult{Kind: ExprBool, Bool: v} }
-func FloatExpr(v float64) ExpressionResult { return ExpressionResult{Kind: ExprFloat, Float: v} }
-func IntExpr(v int64) ExpressionResult     { return ExpressionResult{Kind: ExprInt, Int: v} }
-
 type PageCallbacks interface {
 	ModuleHasBody(name string) (bool, error)
 	ModuleIsInline(name string) (bool, error)
@@ -97,19 +70,18 @@ type PageCallbacks interface {
 	GetI18nMessage(id string) (string, error)
 	GetHTMLInjectedCode(id string) (string, error)
 	GetPageInfo(refs []string) ([]PartialPageInfo, error)
-	EvaluateExpression(expr string) (ExpressionResult, error)
 	NormalizePageName(fullName string) (string, error)
+	PageImages(fullName string) ([]string, error)
 }
 
 type Includer interface {
-	IncludePages(refs []IncludeRef) ([]FetchedPage, error)
+	IncludePages(names []string) ([]FetchedPage, error)
 	NoSuchInclude(fullName string) (string, error)
 }
 
 type Callbacks interface {
 	PageCallbacks
 	Includer
-	NextIncludeLevel() (bool, error)
 }
 
 type Renderer interface {

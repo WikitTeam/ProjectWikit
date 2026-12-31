@@ -32,7 +32,7 @@ type echoEngine struct{}
 func (echoEngine) RenderHTML(_ context.Context, source string, _ renderer.PageInfo, cb renderer.Callbacks, _ renderer.Mode) (renderer.Result, error) {
 	out := source
 	for _, m := range includeTag.FindAllStringSubmatch(source, -1) {
-		pages, err := cb.IncludePages([]renderer.IncludeRef{{FullName: m[1]}})
+		pages, err := cb.IncludePages([]string{m[1]})
 		if err != nil {
 			return renderer.Result{}, err
 		}

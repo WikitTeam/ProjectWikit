@@ -136,8 +136,12 @@
   font-weight: bold;
 }
 
-.w-code {
-  white-space: pre !important;
+div.math-equation {
+  display: block;
+}
+
+span.math-inline {
+  display: inline;
 }
 
 /* User rate on forum post */

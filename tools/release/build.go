@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -27,9 +26,7 @@ func buildCommand(args []string) error {
 	version := fs.String("version", "", "release version, such as v1.0.0 or v0.0.0-dev.abc1234")
 	out := fs.String("out", "dist", "directory the package is written into")
 	skipFrontend := fs.Bool("skip-frontend", false, "use the page assets already in static/")
-	skipFtml := fs.Bool("skip-ftml", false, "use the ftml library already in ftml-capi/lib")
 	skipPostgres := fs.Bool("skip-postgres", false, "use the PostgreSQL archive already in internal/pgbundle/archive")
-	toolchain := fs.String("cargo-toolchain", defaultToolchain(), "rustup toolchain the ftml library is built with; empty uses the default")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -52,14 +49,6 @@ func buildCommand(args []string) error {
 			return err
 		}
 	}
-	if !*skipFtml {
-		if err := buildFtml(*toolchain); err != nil {
-			return err
-		}
-		if err := step("ftml", ".", nil, "go", "run", "./tools/ftmllib", "-install", "-toolchain", *toolchain); err != nil {
-			return err
-		}
-	}
 	if !*skipPostgres {
 		if err := step("postgres", ".", nil, "go", "run", "./tools/pgarchive"); err != nil {
 			return err
@@ -75,7 +64,7 @@ func buildCommand(args []string) error {
 		return err
 	}
 	binary := filepath.Join(stage, executableName(runtime.GOOS))
-	env := []string{"CGO_ENABLED=1"}
+	env := []string{"CGO_ENABLED=0"}
 	if err := step("pwikit", ".", env, "go", "build", "-tags", "bundle", "-trimpath",
 		"-ldflags", "-s -w -X "+versionPackage+"="+*version,
 		"-o", binary, "./cmd/pwikit"); err != nil {
@@ -101,57 +90,12 @@ func buildCommand(args []string) error {
 		return err
 	}
 
-	if err := copyFtmlLibrary(*out); err != nil {
-		return err
-	}
-
 	info, err := os.Stat(target)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("wrote %s, %d MB, in %s\n", target, info.Size()>>20, time.Since(started).Round(time.Second))
 	return nil
-}
-
-func copyFtmlLibrary(out string) error {
-	meta, err := os.ReadFile(filepath.Join("ftml-capi", "lib", "libftml_capi.json"))
-	if err != nil {
-		return err
-	}
-	var described struct {
-		Target string `json:"target"`
-	}
-	if err := json.Unmarshal(meta, &described); err != nil {
-		return err
-	}
-	for _, name := range []string{"libftml_capi.a", "libftml_capi.json"} {
-		ext := filepath.Ext(name)
-		published := strings.TrimSuffix(name, ext) + "-" + described.Target + ext
-		if err := copyFile(filepath.Join("ftml-capi", "lib", name), filepath.Join(out, published), 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func defaultToolchain() string {
-	if runtime.GOOS == "windows" {
-		return "stable-x86_64-pc-windows-gnu"
-	}
-	return ""
-}
-
-func buildFtml(toolchain string) error {
-	args := []string{}
-	if toolchain != "" {
-		args = append(args, "+"+toolchain)
-	}
-	args = append(args, "rustc", "--release", "--lib", "--", "--print", "native-static-libs")
-	var env []string
-	if runtime.GOOS == "windows" {
-		env = append(env, "RUSTFLAGS="+strings.TrimSpace(os.Getenv("RUSTFLAGS")+" -C link-arg=-ladvapi32"))
-	}
-	return step("ftml", "ftml-capi", env, "cargo", args...)
 }
 
 func step(label, dir string, env []string, name string, args ...string) error {

@@ -26,7 +26,6 @@ func reindex(args []string) error {
 	slug := fs.String("site", "", "slug of the site to go through; needed once a database holds more than one")
 	all := fs.Bool("all", false, "go through every site in this database")
 	dataDir := fs.String("data-dir", "", "state directory; defaults to the directory holding the executable")
-	sidecar := fs.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary; without it the linked-in ftml is used")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -54,19 +53,15 @@ func reindex(args []string) error {
 	if err != nil {
 		return err
 	}
-	return reindexEach(ctx, conn, p, *sidecar, sites)
+	return reindexEach(ctx, conn, p, sites)
 }
 
-func reindexEach(ctx context.Context, conn *db.DB, p *paths.Paths, sidecar string, sites []*db.Site) error {
+func reindexEach(ctx context.Context, conn *db.DB, p *paths.Paths, sites []*db.Site) error {
 	bundle, err := i18n.Load(p.Locales())
 	if err != nil {
 		return err
 	}
-	engine, closeEngine, err := newRenderer(sidecar)
-	if err != nil {
-		return err
-	}
-	defer closeEngine()
+	engine := renderer.Wikitm{}
 
 	for _, current := range sites {
 		loc := bundle.Localizer(current.Language)
@@ -184,7 +179,7 @@ func reindexPass(ctx context.Context, store cliRepository, loc *i18n.Localizer, 
 	cb.SetContext(page.NewContext(article, article, nil, nil))
 	info := renderer.PageInfo{
 		Page: article.Name, Category: article.Category,
-		Site: current.Slug, Domain: current.Domain, Title: article.Title,
+		Site: current.Slug, Domain: current.Domain, Title: article.Title, Exists: true,
 	}
 	return vars, cb, info
 }

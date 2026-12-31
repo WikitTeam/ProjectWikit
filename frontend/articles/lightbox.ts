@@ -151,8 +151,8 @@ function build() {
 
 function open(link: HTMLAnchorElement) {
   close()
-  const gallery = link.closest('.gallery-box')
-  links = gallery ? Array.from(gallery.querySelectorAll<HTMLAnchorElement>('a.with-lb')).filter(a => a.href) : [link]
+  const gallery = link.closest('[data-wikitm="gallery"]')
+  links = gallery ? Array.from(gallery.querySelectorAll<HTMLAnchorElement>('a[data-wikitm="gallery-view"]')).filter(a => a.href) : [link]
   current = Math.max(links.indexOf(link), 0)
 
   build()
@@ -164,7 +164,7 @@ function open(link: HTMLAnchorElement) {
 
 export function makeLightbox() {
   document.addEventListener('click', e => {
-    const link = (e.target as HTMLElement)?.closest?.('.gallery-box a.with-lb') as HTMLAnchorElement | null
+    const link = (e.target as HTMLElement)?.closest?.('a[data-wikitm="gallery-view"]') as HTMLAnchorElement | null
     if (!link || !link.href) return
     e.preventDefault()
     open(link)

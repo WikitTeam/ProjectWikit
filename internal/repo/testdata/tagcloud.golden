@@ -15,13 +15,13 @@
 === categories
 <div class="pages-tag-cloud-box">
                 
-                    <div class="w-collapsible collapsible-block">
+                    <div class="collapsible-block">
                         <div class="collapsible-block-folded" style="display: none;">
-                            <h2 class="collapsible-block-link"><a href="javascript:;">+ lang</a></h2>
+                            <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ lang</a></h2>
                         </div>
                         <div class="collapsible-block-unfolded" style="display: block;">
                             <div class="collapsible-block-unfolded-link">
-                                <h2 class="collapsible-block-link"><a href="javascript:;">- lang</a></h2>
+                                <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- lang</a></h2>
                             </div>
                             <div class="collapsible-block-content">
                                 
@@ -36,13 +36,13 @@
                     </div>
                     <br>
                 
-                    <div class="w-collapsible collapsible-block">
+                    <div class="collapsible-block">
                         <div class="collapsible-block-folded" style="display: none;">
-                            <h2 class="collapsible-block-link"><a href="javascript:;">+ Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
+                            <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
                         </div>
                         <div class="collapsible-block-unfolded" style="display: block;">
                             <div class="collapsible-block-unfolded-link">
-                                <h2 class="collapsible-block-link"><a href="javascript:;">- Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
+                                <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
                             </div>
                             <div class="collapsible-block-content">
                                 <h4>what a page is about</h4>
@@ -55,13 +55,13 @@
                     </div>
                     <br>
                 
-                    <div class="w-collapsible collapsible-block">
+                    <div class="collapsible-block">
                         <div class="collapsible-block-folded" style="display: none;">
-                            <h2 class="collapsible-block-link"><a href="javascript:;">+ 默认</a></h2>
+                            <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ 默认</a></h2>
                         </div>
                         <div class="collapsible-block-unfolded" style="display: block;">
                             <div class="collapsible-block-unfolded-link">
-                                <h2 class="collapsible-block-link"><a href="javascript:;">- 默认</a></h2>
+                                <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- 默认</a></h2>
                             </div>
                             <div class="collapsible-block-content">
                                 
@@ -350,13 +350,13 @@
 === everything
 <div class="pages-tag-cloud-box">
                 
-                    <div class="w-collapsible collapsible-block">
+                    <div class="collapsible-block">
                         <div class="collapsible-block-folded" style="display: none;">
-                            <h2 class="collapsible-block-link"><a href="javascript:;">+ Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
+                            <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
                         </div>
                         <div class="collapsible-block-unfolded" style="display: block;">
                             <div class="collapsible-block-unfolded-link">
-                                <h2 class="collapsible-block-link"><a href="javascript:;">- Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
+                                <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- Probe Topic <pre style="display: inline; font-size: 60%">[topic]</pre></a></h2>
                             </div>
                             <div class="collapsible-block-content">
                                 <h4>what a page is about</h4>
@@ -369,13 +369,13 @@
                     </div>
                     <br>
                 
-                    <div class="w-collapsible collapsible-block">
+                    <div class="collapsible-block">
                         <div class="collapsible-block-folded" style="display: none;">
-                            <h2 class="collapsible-block-link"><a href="javascript:;">+ 默认</a></h2>
+                            <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-unfold">+ 默认</a></h2>
                         </div>
                         <div class="collapsible-block-unfolded" style="display: block;">
                             <div class="collapsible-block-unfolded-link">
-                                <h2 class="collapsible-block-link"><a href="javascript:;">- 默认</a></h2>
+                                <h2 class="collapsible-block-link"><a href="javascript:;" data-wikitm="collapsible-fold">- 默认</a></h2>
                             </div>
                             <div class="collapsible-block-content">
                                 

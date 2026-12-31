@@ -37,10 +37,6 @@ for release in json.load(sys.stdin):
   curl -fsSL "https://go.dev/dl/$full.linux-$goarch.tar.gz" | tar -xz -C /usr/local
   export PATH="/usr/local/go/bin:$PATH"
 fi
-if ! command -v cargo >/dev/null 2>&1; then
-  curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -q
-  export PATH="$HOME/.cargo/bin:$PATH"
-fi
 
 git config --global --add safe.directory "$(pwd)" 2>/dev/null || true
 go run ./tools/release build -version "$VERSION" -out "${OUT:-dist}" -skip-frontend

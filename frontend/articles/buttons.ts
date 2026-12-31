@@ -53,10 +53,22 @@ function edit(event: Event) {
   ;(window as any)._openNewEditor?.()
 }
 
-function files(event: Event) {
-  event.preventDefault()
-  document.getElementById('files-button')?.click()
+// Most page tools sit behind the options toggle, so a button whose target is
+// folded away opens the row first and clicks once it has rendered.
+function option(id: string) {
+  return (event: Event) => {
+    event.preventDefault()
+    const target = document.getElementById(id)
+    if (target) {
+      target.click()
+      return
+    }
+    document.getElementById('more-options-button')?.click()
+    window.setTimeout(() => document.getElementById(id)?.click())
+  }
 }
+
+const files = option('files-button')
 
 function toggleComments(event: Event, show: boolean) {
   event.preventDefault()
@@ -72,5 +84,21 @@ const hideComments = (event: Event) => toggleComments(event, false)
 // The markup calls these by name from an inline onclick, because themes reach
 // their buttons through [onclick*="..."] and a listener would leave no match.
 export function makeButtons() {
-  ;(window as any).pwikit = { ...((window as any).pwikit || {}), setTags, edit, files, comments, hideComments }
+  const wikitm = ((window as any).WIKITM ??= {})
+  wikitm.page ??= {}
+  Object.assign((wikitm.page.listeners ??= {}), {
+    editClick: edit,
+    append: edit,
+    historyClick: option('history-button'),
+    filesClick: files,
+    editTags: option('tags-button'),
+    viewSourceClick: option('view-source-button'),
+    backlinksClick: option('backlinks-button'),
+    deletePage: option('delete-button'),
+    renamePage: option('rename-move-button'),
+    parentClick: option('parent-page-button'),
+    blockClick: option('page-block-button'),
+    updateTagsByButton: setTags,
+  })
+  ;(window as any).pwikit = { ...((window as any).pwikit || {}), files, comments, hideComments }
 }

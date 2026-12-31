@@ -44,7 +44,6 @@ Options:
 	update := flags.Bool("update", false, "bring pages already imported up to the backup, and add the ratings, attachments and forum posts they are missing")
 	yes := flags.Bool("yes", false, "with -update, go ahead without asking")
 	dataDir := flags.String("data-dir", "", "state directory holding archive/ and receiving the attachments; defaults to the directory holding the executable")
-	sidecar := flags.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary the imported pages are indexed with; without it the linked-in ftml is used")
 	loose, err := parseMixed(flags, args)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -124,7 +123,7 @@ Options:
 	if err != nil {
 		return err
 	}
-	if err := reindexEach(ctx, conn, p, *sidecar, []*db.Site{current}); err != nil {
+	if err := reindexEach(ctx, conn, p, []*db.Site{current}); err != nil {
 		return fmt.Errorf("the imported pages are not indexed yet, run pwikit reindex -site %s: %w", current.Slug, err)
 	}
 	return nil

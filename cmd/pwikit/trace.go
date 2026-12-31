@@ -54,33 +54,24 @@ func (t *tracer) GetPageInfo(refs []string) ([]renderer.PartialPageInfo, error) 
 	return t.inner.GetPageInfo(refs)
 }
 
-func (t *tracer) EvaluateExpression(expr string) (renderer.ExpressionResult, error) {
-	t.log("evaluate_expression(%q)", expr)
-	return t.inner.EvaluateExpression(expr)
-}
-
 func (t *tracer) NormalizePageName(fullName string) (string, error) {
 	t.log("normalize_page_name(%q)", fullName)
 	return t.inner.NormalizePageName(fullName)
 }
 
-func (t *tracer) IncludePages(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
-	parts := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		parts = append(parts, fmt.Sprintf("%s{%s}", ref.FullName, joinPairs(ref.Variables)))
-	}
-	t.log("include_pages([%s])", strings.Join(parts, " "))
-	return t.inner.IncludePages(refs)
+func (t *tracer) PageImages(fullName string) ([]string, error) {
+	t.log("page_images(%s)", fullName)
+	return t.inner.PageImages(fullName)
+}
+
+func (t *tracer) IncludePages(names []string) ([]renderer.FetchedPage, error) {
+	t.log("include_pages([%s])", strings.Join(names, " "))
+	return t.inner.IncludePages(names)
 }
 
 func (t *tracer) NoSuchInclude(fullName string) (string, error) {
 	t.log("no_such_include(%s)", fullName)
 	return t.inner.NoSuchInclude(fullName)
-}
-
-func (t *tracer) NextIncludeLevel() (bool, error) {
-	t.log("next_include_level()")
-	return t.inner.NextIncludeLevel()
 }
 
 func joinPairs(values map[string]string) string {

@@ -33,8 +33,8 @@ func load(t *testing.T, overrideDir string) *Bundle {
 
 func TestLoadReadsEmbeddedCatalog(t *testing.T) {
 	l := load(t, "").Localizer(DefaultLanguage)
-	if got := l.T("button-copy-clipboard"); got != "复制" {
-		t.Errorf("T(%q) = %q, want %q", "button-copy-clipboard", got, "复制")
+	if got := l.T("toc-open"); got != "展开" {
+		t.Errorf("T(%q) = %q, want %q", "toc-open", got, "展开")
 	}
 }
 
@@ -161,8 +161,8 @@ func TestLoadKeysRendersIDAndArgs(t *testing.T) {
 		t.Fatalf("LoadKeys() err = %v, want nil", err)
 	}
 	l := b.Localizer(DefaultLanguage)
-	if got, want := l.T("button-copy-clipboard"), "[button-copy-clipboard]"; got != want {
-		t.Errorf("T(%q) = %q, want %q", "button-copy-clipboard", got, want)
+	if got, want := l.T("toc-open"), "[toc-open]"; got != want {
+		t.Errorf("T(%q) = %q, want %q", "toc-open", got, want)
 	}
 	if got, want := l.T("module-forum-title-named", "name", "Chat"), "[module-forum-title-named name=Chat]"; got != want {
 		t.Errorf("T(%q, name, Chat) = %q, want %q", "module-forum-title-named", got, want)

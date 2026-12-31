@@ -19,7 +19,7 @@ var pages embed.FS
 
 const (
 	dir    = "pages"
-	suffix = ".ftml"
+	suffix = ".wikitm"
 )
 
 type Store interface {

@@ -1,5 +1,16 @@
 import { t } from '~util/i18n'
 import { hovertipContainer, show, hide } from '~util/hovertip'
+// Two posts on one page can each have a footnote-1, so the lookup starts at the
+// reference and widens until it meets one.
+function nearestById(from: HTMLElement, id: string): HTMLElement | null {
+  const selector = `[id="${CSS.escape(id)}"]`
+  for (let el = from.parentElement; el; el = el.parentElement) {
+    const found = el.querySelector<HTMLElement>(selector)
+    if (found) return found
+  }
+  return null
+}
+
 export function makeFootnote(node: HTMLElement) {
   // hack: mark node as already processed because it was
   if ((node as any)._footnote) {
@@ -8,7 +19,7 @@ export function makeFootnote(node: HTMLElement) {
   ;(node as any)._footnote = true
   // end hack
 
-  const el: HTMLElement | null = document.querySelector(node.getAttribute('href')!)
+  const el = nearestById(node, node.id.replace(/^footnoteref-/, 'footnote-'))
 
   if (!el) {
     return

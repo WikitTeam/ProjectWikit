@@ -12,7 +12,6 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/printuser"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
-	"github.com/WikitTeam/ProjectWikit/internal/renderer/sidecar"
 )
 
 func testDB(t *testing.T) *db.DB {
@@ -71,10 +70,7 @@ func TestPageInfoDropsMissingPages(t *testing.T) {
 func TestIncludeSourcesKeepsRefOrderAndMarksMisses(t *testing.T) {
 	r := newTestRepo(t)
 
-	got, err := r.IncludeSources([]renderer.IncludeRef{
-		{FullName: "component:box"},
-		{FullName: "no-such-page"},
-	})
+	got, err := r.IncludeSources([]string{"component:box", "no-such-page"})
 	if err != nil {
 		t.Fatalf("IncludeSources() err = %v, want nil", err)
 	}
@@ -92,21 +88,10 @@ func TestIncludeSourcesKeepsRefOrderAndMarksMisses(t *testing.T) {
 	}
 }
 
-// TestRenderAgainstDatabase drives real ftml with callbacks backed by a real
-// Postgres: this is the only test where the data layer, the callback layer and
-// the renderer all run together.
 func TestRenderAgainstDatabase(t *testing.T) {
-	bin := os.Getenv(sidecar.EnvBinary)
-	if bin == "" {
-		t.Skipf("%s not set, skipping the renderer integration test", sidecar.EnvBinary)
-	}
 	r := newTestRepo(t)
 
-	rend, err := sidecar.New(bin)
-	if err != nil {
-		t.Fatalf("sidecar.New(%q) err = %v, want nil", bin, err)
-	}
-	t.Cleanup(func() { rend.Close() })
+	rend := renderer.Wikitm{}
 
 	bundle, err := i18n.LoadKeys()
 	if err != nil {

@@ -70,12 +70,8 @@ func (NopCallbacks) GetI18nMessage(string) (string, error)           { return ""
 func (NopCallbacks) GetHTMLInjectedCode(string) (string, error)      { return "", nil }
 func (NopCallbacks) GetPageInfo([]string) ([]PartialPageInfo, error) { return nil, nil }
 
-func (NopCallbacks) EvaluateExpression(string) (ExpressionResult, error) {
-	return ExpressionResult{}, nil
-}
-
 func (NopCallbacks) NormalizePageName(name string) (string, error) { return name, nil }
 
-func (NopCallbacks) IncludePages([]IncludeRef) ([]FetchedPage, error) { return nil, nil }
-func (NopCallbacks) NoSuchInclude(string) (string, error)             { return "", nil }
-func (NopCallbacks) NextIncludeLevel() (bool, error)                  { return true, nil }
+func (NopCallbacks) PageImages(string) ([]string, error)          { return nil, nil }
+func (NopCallbacks) IncludePages([]string) ([]FetchedPage, error) { return nil, nil }
+func (NopCallbacks) NoSuchInclude(string) (string, error)         { return "", nil }

@@ -31,6 +31,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/plugin"
 	"github.com/WikitTeam/ProjectWikit/internal/proxyheader"
 	"github.com/WikitTeam/ProjectWikit/internal/quota"
+	"github.com/WikitTeam/ProjectWikit/internal/renderer"
 	"github.com/WikitTeam/ProjectWikit/internal/roles"
 	"github.com/WikitTeam/ProjectWikit/internal/session"
 	"github.com/WikitTeam/ProjectWikit/internal/shell"
@@ -87,21 +88,16 @@ type pageStack struct {
 	close         func()
 }
 
-func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, trust *proxyheader.Trust, files *storage.Set, uploads *quota.Policy, sidecar, secret string, cfg config.File, board *update.Board, log *slog.Logger) (*pageStack, error) {
-	engine, closeEngine, err := newRenderer(sidecar)
-	if err != nil {
-		return nil, err
-	}
+func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, trust *proxyheader.Trust, files *storage.Set, uploads *quota.Policy, secret string, cfg config.File, board *update.Board, log *slog.Logger) (*pageStack, error) {
+	engine := renderer.Wikitm{}
 	bundle, err := i18n.Load(p.Locales())
 	if err != nil {
-		closeEngine()
 		return nil, err
 	}
 	icons := roles.FileIcons(files.Shared.Store)
 	board.Bundle = bundle
 	plugins, err := plugin.Load(context.Background(), p.Plugins(), conn, log, module.Builtin)
 	if err != nil {
-		closeEngine()
 		return nil, err
 	}
 	if len(plugins.Installed()) > 0 {
@@ -166,7 +162,6 @@ func newPageStack(conn *db.DB, p *paths.Paths, assets fs.FS, next http.Handler, 
 		ownRowsAPI:    webapi.NewOwnRows(api, next),
 		close: func() {
 			plugins.Close(context.Background())
-			closeEngine()
 		},
 		unresolved: site.NewUnresolved(bundle, static.NewAssets(assets)),
 	}
