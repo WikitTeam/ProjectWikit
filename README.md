@@ -12,7 +12,7 @@ and continuing where Wikidot has stood still.
 The project owes its existence and much of its early direction to
 RuFoundation, and some parts are still derived from it (see [NOTICE](NOTICE)).
 
-Wikidot syntax is rendered by [Wikit Markup](https://github.com/WikitTeam/wikit-markup), a Go renderer that makes pages come out with the same HTML as on Wikidot.
+Wikidot syntax is rendered by [Wikit Markup](https://github.com/WikitTeam/wikit-markup), a Go library for rendering Wikidot-compatible markup to HTML.
 
 ## What it does
 
