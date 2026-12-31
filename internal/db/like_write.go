@@ -69,12 +69,18 @@ func (d *DB) PostsLikedBy(ctx context.Context, userID int64, postIDs []int64) (m
 }
 
 var qLikePost = register("LikePost", `
-INSERT INTO web_forumpostlike (post_id, user_id, created_at)
-VALUES ($1, $2, $3)
+WITH liked AS (
+	INSERT INTO web_forumpostlike (post_id, user_id, created_at)
+	VALUES ($1, $2, $3)
+	ON CONFLICT DO NOTHING
+	RETURNING post_id, user_id
+)
+INSERT INTO pwikit_post_like_notice (post_id, user_id)
+SELECT post_id, user_id FROM liked
 ON CONFLICT DO NOTHING`)
 
-// A false answer means the like was already there, which is how the caller
-// knows not to tell the author a second time.
+// A false answer means this person has liked the post before, even if they took
+// it back since, so liking and unliking in a loop tells the author only once.
 func (d *DB) LikePost(ctx context.Context, postID, userID int64, at time.Time) (bool, error) {
 	tag, err := d.pool.Exec(ctx, qLikePost, postID, userID, at)
 	if err != nil {

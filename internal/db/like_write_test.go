@@ -202,3 +202,23 @@ func TestPostLikersComeBackNewestFirstInAWindow(t *testing.T) {
 		t.Errorf("PostLikers(2, 2)[0].ID = %d, want %d", second[0].ID, ids[0])
 	}
 }
+
+func TestLikePostIsFreshOnlyTheFirstTime(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := context.Background()
+	post := scratchPost(t, d, scratchThread(t, d), "probe")
+	user := scratchUser(t, d, "probe-like-fresh")
+
+	for i, want := range []bool{true, false} {
+		got, err := d.LikePost(ctx, post, user, time.Now().UTC())
+		if err != nil {
+			t.Fatalf("LikePost() err = %v, want nil", err)
+		}
+		if got != want {
+			t.Errorf("LikePost() #%d = %v, want %v", i+1, got, want)
+		}
+		if err := d.UnlikePost(ctx, post, user); err != nil {
+			t.Fatalf("UnlikePost() err = %v, want nil", err)
+		}
+	}
+}
