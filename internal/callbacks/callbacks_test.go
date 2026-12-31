@@ -230,8 +230,8 @@ func TestNoSuchIncludeReportsMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NoSuchInclude() err = %v, want nil", err)
 	}
-	want := `[[div class="error-block"]]` + message(t, "include-missing", "name", "scp-173") +
-		` ([[a href="/scp-173/edit/true" target="_blank"]]` + message(t, "include-create") + `[[/a]])[[/div]]`
+	want := "[[div class=\"error-block\"]]\n" + message(t, "include-missing", "name", "scp-173") +
+		` ([[a href="/scp-173/edit/true" target="_blank"]]` + message(t, "include-create") + "[[/a]])\n[[/div]]"
 	if got != want {
 		t.Errorf("NoSuchInclude() = %q, want %q", got, want)
 	}
@@ -332,8 +332,8 @@ func TestNoSuchIncludeTakesARefNamingThisWikiAsLocal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NoSuchInclude() err = %v, want nil", err)
 	}
-	want := `[[div class="error-block"]]` + message(t, "include-missing", "name", "missing") +
-		` ([[a href="/missing/edit/true" target="_blank"]]` + message(t, "include-create") + `[[/a]])[[/div]]`
+	want := "[[div class=\"error-block\"]]\n" + message(t, "include-missing", "name", "missing") +
+		` ([[a href="/missing/edit/true" target="_blank"]]` + message(t, "include-create") + "[[/a]])\n[[/div]]"
 	if got != want {
 		t.Errorf("NoSuchInclude() = %q, want %q", got, want)
 	}
@@ -384,7 +384,7 @@ func TestNoSuchIncludeReportsAnOffSiteRef(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NoSuchInclude() err = %v, want nil", err)
 	}
-	want := `[[div class="error-block"]]` + message(t, "include-off-site", "name", ":other:component:box") + `[[/div]]`
+	want := "[[div class=\"error-block\"]]\n" + message(t, "include-off-site", "name", ":other:component:box") + "\n[[/div]]"
 	if got != want {
 		t.Errorf("NoSuchInclude() = %q, want %q", got, want)
 	}

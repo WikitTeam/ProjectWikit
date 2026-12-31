@@ -177,10 +177,10 @@ func (c *Callbacks) localName(fullName string) (string, bool) {
 func (c *Callbacks) NoSuchInclude(fullName string) (string, error) {
 	name, ok := c.localName(fullName)
 	if !ok {
-		return `[[div class="error-block"]]` + c.text("include-off-site", "name", fullName) + `[[/div]]`, nil
+		return "[[div class=\"error-block\"]]\n" + c.text("include-off-site", "name", fullName) + "\n[[/div]]", nil
 	}
-	return `[[div class="error-block"]]` + c.text("include-missing", "name", name) +
-		` ([[a href="/` + name + `/edit/true" target="_blank"]]` + c.text("include-create") + `[[/a]])[[/div]]`, nil
+	return "[[div class=\"error-block\"]]\n" + c.text("include-missing", "name", name) +
+		` ([[a href="/` + name + `/edit/true" target="_blank"]]` + c.text("include-create") + "[[/a]])\n[[/div]]", nil
 }
 
 func (c *Callbacks) text(id string, args ...any) string {
