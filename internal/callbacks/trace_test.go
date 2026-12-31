@@ -13,7 +13,6 @@ import (
 
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
-	"github.com/WikitTeam/ProjectWikit/internal/renderer/sidecar"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite the callback trace golden file")
@@ -71,42 +70,24 @@ func (t *tracer) GetPageInfo(refs []string) ([]renderer.PartialPageInfo, error) 
 	return t.inner.GetPageInfo(refs)
 }
 
-func (t *tracer) EvaluateExpression(expr string) (renderer.ExpressionResult, error) {
-	t.log("evaluate_expression(%q)", expr)
-	return t.inner.EvaluateExpression(expr)
-}
-
 func (t *tracer) NormalizePageName(fullName string) (string, error) {
 	t.log("normalize_page_name(%q)", fullName)
 	return t.inner.NormalizePageName(fullName)
 }
 
-func (t *tracer) IncludePages(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
-	parts := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		keys := make([]string, 0, len(ref.Variables))
-		for k := range ref.Variables {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		vars := make([]string, 0, len(keys))
-		for _, k := range keys {
-			vars = append(vars, fmt.Sprintf("%s=%q", k, ref.Variables[k]))
-		}
-		parts = append(parts, fmt.Sprintf("%s{%s}", ref.FullName, strings.Join(vars, ", ")))
-	}
-	t.log("include_pages([%s])", strings.Join(parts, " "))
-	return t.inner.IncludePages(refs)
+func (t *tracer) PageImages(fullName string) ([]string, error) {
+	t.log("page_images(%s)", fullName)
+	return t.inner.PageImages(fullName)
+}
+
+func (t *tracer) IncludePages(names []string) ([]renderer.FetchedPage, error) {
+	t.log("include_pages([%s])", strings.Join(names, " "))
+	return t.inner.IncludePages(names)
 }
 
 func (t *tracer) NoSuchInclude(fullName string) (string, error) {
 	t.log("no_such_include(%s)", fullName)
 	return t.inner.NoSuchInclude(fullName)
-}
-
-func (t *tracer) NextIncludeLevel() (bool, error) {
-	t.log("next_include_level()")
-	return t.inner.NextIncludeLevel()
 }
 
 var traceCorpus = []struct{ name, source string }{
@@ -126,10 +107,6 @@ var traceCorpus = []struct{ name, source string }{
 }
 
 func TestCallbackTrace(t *testing.T) {
-	binary := os.Getenv(sidecar.EnvBinary)
-	if binary == "" {
-		t.Skipf("%s not set, skipping the callback trace test", sidecar.EnvBinary)
-	}
 	bundle, err := i18n.LoadKeys()
 	if err != nil {
 		t.Fatalf("i18n.LoadKeys() err = %v, want nil", err)
@@ -137,17 +114,12 @@ func TestCallbackTrace(t *testing.T) {
 
 	var out strings.Builder
 	for _, c := range traceCorpus {
-		r, err := sidecar.New(binary)
-		if err != nil {
-			t.Fatalf("sidecar.New(%q) err = %v, want nil", binary, err)
-		}
+		r := renderer.Wikitm{}
 		tr := &tracer{inner: New(bundle.Localizer(i18n.DefaultLanguage), siteRepo{existing: map[string]bool{"exists": true}})}
 		info := renderer.PageInfo{Page: "173", Category: "scp", Domain: "example.org"}
 		if _, err := r.RenderHTML(context.Background(), c.source, info, tr, renderer.ModeArticle); err != nil {
-			r.Close()
 			t.Fatalf("RenderHTML(%s) err = %v, want nil", c.name, err)
 		}
-		r.Close()
 
 		fmt.Fprintf(&out, "== %s ==\n", c.name)
 		if len(tr.lines) == 0 {

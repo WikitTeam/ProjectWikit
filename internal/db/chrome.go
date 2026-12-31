@@ -217,8 +217,8 @@ JOIN web_tagscategory c ON c.id = t.category_id
 WHERE link.article_id = $1
 ORDER BY link.id`)
 
-// ArticleTagNames is the list ftml is told about, where a tag outside the
-// default category appears twice, prefixed and bare. Hidden tags stay in.
+// A tag outside the default category appears twice, prefixed and bare, so
+// [[iftags]] matches either spelling. Hidden tags stay in.
 func (d *DB) ArticleTagNames(ctx context.Context, articleID int64) ([]string, error) {
 	rows, err := d.pool.Query(ctx, qArticleTagNames, articleID)
 	if err != nil {

@@ -11,9 +11,6 @@ and much of the frontend are derived from RuFoundation,
 Copyright (c) 2022 ZZYZX, MIT License.
 See third_party/RuFoundation-LICENSE.
 
-ftml/ is a hard fork of FTML (https://github.com/scpwiki/ftml),
-Copyright (C) 2019-2022 Wikijump Team, obtained through RuFoundation's
-modified version and modified in ProjectWikit since 2026. Licensed under
-AGPL-3.0-or-later, see ftml/LICENSE.md. Because ftml is statically linked
-into the pwikit binary, the binary as a whole is distributed under
-AGPL-3.0-or-later.
+The wikitext renderer Wikit Markup (https://github.com/WikitTeam/wikit-markup)
+is Copyright (c) 2026 Kakushi, MIT License.
+See third_party/wikit-markup-LICENSE.

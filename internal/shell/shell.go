@@ -15,6 +15,7 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/static"
 	"github.com/WikitTeam/ProjectWikit/internal/timezone"
+	wikitm "github.com/WikitTeam/wikit-markup"
 )
 
 const (
@@ -33,6 +34,9 @@ var tmpl = template.Must(template.New("shell").Funcs(template.FuncMap{
 	"escjs": escape.JS,
 	"sub":   func(a, b int) int { return a - b },
 	"feed":  newFeed,
+	// Inline and ahead of the bundle, since a reader can click a footnote
+	// before any deferred script would have run.
+	"wikitmScript": func() string { return "<script>" + wikitm.Script + "</script>" },
 }).ParseFS(files, "templates/*.html"))
 
 type Breadcrumb struct {

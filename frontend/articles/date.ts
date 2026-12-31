@@ -36,11 +36,12 @@ export function makeDate(node: HTMLElement) {
       formatted = formatDuration(new Date().getTime() - date.getTime())
     } else if (modifiers.includes('agohover')) {
       attachHovertip(node, () => formatDuration(new Date().getTime() - date.getTime()))
-    } else if (node.dataset.agoTip !== undefined) {
+    } else if (node.dataset.agoTip !== undefined || (!node.classList.contains('w-date') && node.dataset.hover !== 'false')) {
       attachAgoHovertip(node, date)
     }
 
     node.textContent = formatted
+    node.style.display = 'inline'
   } catch (e) {
     /* ... */
   }

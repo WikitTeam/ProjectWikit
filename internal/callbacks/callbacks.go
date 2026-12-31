@@ -2,12 +2,10 @@ package callbacks
 
 import (
 	_ "embed"
-	"encoding/json"
 	"errors"
 	"strings"
 
 	"github.com/WikitTeam/ProjectWikit/internal/escape"
-	"github.com/WikitTeam/ProjectWikit/internal/expr"
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
 	"github.com/WikitTeam/ProjectWikit/internal/module"
 	"github.com/WikitTeam/ProjectWikit/internal/page"
@@ -17,13 +15,6 @@ import (
 
 //go:embed injected.js
 var injectedCode string
-
-const (
-	MaxIncludeLevel = 10
-	// Pages that include themselves or each other grow several times over per
-	// level, so the level alone does not keep a render finite.
-	MaxIncludedBytes = 30 << 20
-)
 
 var (
 	ErrUserNotFound = errors.New("user not found")
@@ -38,20 +29,18 @@ type Repository interface {
 	RenderModule(pc *page.Context, name string, params map[string]string, body string) (string, error)
 	RenderUser(username string, avatar bool) (string, error)
 	PageInfo(refs []string) ([]renderer.PartialPageInfo, error)
+	PageImages(fullName string) ([]string, error)
 
-	// IncludeSources answers one page per ref, in the order it was asked.
-	IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error)
+	// IncludeSources answers one page per name, in the order it was asked.
+	IncludeSources(names []string) ([]renderer.FetchedPage, error)
 }
 
 type Callbacks struct {
-	loc           *i18n.Localizer
-	repo          Repository
-	site          string
-	vars          *page.Vars
-	pageCtx       *page.Context
-	level         int
-	included      int
-	includeErrors map[string]string
+	loc     *i18n.Localizer
+	repo    Repository
+	site    string
+	vars    *page.Vars
+	pageCtx *page.Context
 }
 
 var _ renderer.Callbacks = (*Callbacks)(nil)
@@ -67,12 +56,7 @@ func (c *Callbacks) SetSite(slug string) { c.site = slug }
 func (c *Callbacks) SetContext(pc *page.Context) { c.pageCtx = pc }
 
 func New(loc *i18n.Localizer, repo Repository) *Callbacks {
-	return &Callbacks{
-		loc:           loc,
-		repo:          repo,
-		level:         MaxIncludeLevel,
-		includeErrors: make(map[string]string),
-	}
+	return &Callbacks{loc: loc, repo: repo}
 }
 
 func (c *Callbacks) ModuleHasBody(name string) (bool, error) {
@@ -116,16 +100,16 @@ func (c *Callbacks) RenderUser(username string, avatar bool) (string, error) {
 	return html, nil
 }
 
+// An unknown id answers empty so the markup falls back to its own wording.
 func (c *Callbacks) GetI18nMessage(id string) (string, error) {
-	return c.text(id), nil
+	if c.loc == nil || !c.loc.Has(id) {
+		return "", nil
+	}
+	return c.loc.T(id), nil
 }
 
-func (c *Callbacks) GetHTMLInjectedCode(id string) (string, error) {
-	encoded, err := json.Marshal(id)
-	if err != nil {
-		return "", err
-	}
-	return strings.Replace(injectedCode, "%s", string(encoded), 1), nil
+func (c *Callbacks) GetHTMLInjectedCode(string) (string, error) {
+	return injectedCode, nil
 }
 
 func (c *Callbacks) GetPageInfo(refs []string) ([]renderer.PartialPageInfo, error) {
@@ -135,105 +119,43 @@ func (c *Callbacks) GetPageInfo(refs []string) ([]renderer.PartialPageInfo, erro
 	return c.repo.PageInfo(refs)
 }
 
-func (c *Callbacks) EvaluateExpression(source string) (renderer.ExpressionResult, error) {
-	v := expr.Evaluate(source)
-	switch v.Kind {
-	case expr.KindFloat:
-		return renderer.FloatExpr(v.Float), nil
-	case expr.KindInt, expr.KindBool:
-		return renderer.IntExpr(v.AsInt()), nil
-	case expr.KindStr:
-		return renderer.StringExpr(v.Str), nil
-	}
-	return renderer.ExpressionResult{}, nil
-}
-
 func (c *Callbacks) NormalizePageName(fullName string) (string, error) {
 	return wikidot.Normalize(fullName), nil
 }
 
-func (c *Callbacks) IncludePages(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
-	if c.level <= 0 {
-		return c.refuse(refs, "include-loop"), nil
-	}
-	if c.included >= MaxIncludedBytes {
-		return c.refuse(refs, "include-too-large"), nil
-	}
+func (c *Callbacks) PageImages(fullName string) ([]string, error) {
 	if c.repo == nil {
 		return nil, ErrNoRepository
 	}
+	return c.repo.PageImages(fullName)
+}
 
-	local := make([]renderer.IncludeRef, 0, len(refs))
-	asked := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		name, _ := c.localName(ref.FullName)
-		asked = append(asked, ref.FullName)
-		ref.FullName = name
-		local = append(local, ref)
+func (c *Callbacks) IncludePages(names []string) ([]renderer.FetchedPage, error) {
+	if c.repo == nil {
+		return nil, ErrNoRepository
+	}
+	local := make([]string, 0, len(names))
+	for _, name := range names {
+		bare, _ := c.localName(name)
+		local = append(local, bare)
 	}
 	fetched, err := c.repo.IncludeSources(local)
 	if err != nil {
 		return nil, err
 	}
-	// ftml pairs the answer with the request by name, so a ref that named this
-	// wiki has to go back carrying the prefix it arrived with.
 	for i := range fetched {
-		if i < len(asked) {
-			fetched[i].FullName = asked[i]
+		if i < len(names) {
+			fetched[i].FullName = names[i]
 		}
-	}
-	// %%this|x%% in an included page names the including page, so the pass runs
-	// here, on the way in, rather than wherever the include came from.
-	for i := range fetched {
 		if fetched[i].Content == nil {
 			continue
 		}
+		// %%this|x%% in an included page names the including page, so the pass
+		// runs here, on the way in, rather than wherever the include came from.
 		substituted := page.PreRender(*fetched[i].Content, c.vars)
 		fetched[i].Content = &substituted
 	}
-	c.limitIncluded(fetched, local)
 	return fetched, nil
-}
-
-// Every fetched page replaces one include in the text, so the running total
-// bounds how far the text can grow past the page itself. ftml hands the first
-// answer for a name to every include of that name, so a name that runs over is
-// taken back from all of its includes in the pass.
-func (c *Callbacks) limitIncluded(fetched []renderer.FetchedPage, local []renderer.IncludeRef) {
-	over := map[string]bool{}
-	for i := range fetched {
-		if fetched[i].Content == nil {
-			continue
-		}
-		size := len(*fetched[i].Content)
-		if c.included+size > MaxIncludedBytes {
-			c.included = MaxIncludedBytes
-			over[fetched[i].FullName] = true
-			continue
-		}
-		c.included += size
-	}
-	for i := range fetched {
-		if !over[fetched[i].FullName] {
-			continue
-		}
-		fetched[i].Content = nil
-		if i < len(local) {
-			c.refuse(local[i:i+1], "include-too-large")
-		}
-	}
-}
-
-// The reason is kept under the name ftml will report the include by, so the
-// block it then asks for says why the page stopped rather than that it is missing.
-func (c *Callbacks) refuse(refs []renderer.IncludeRef, reason string) []renderer.FetchedPage {
-	out := make([]renderer.FetchedPage, 0, len(refs))
-	for _, ref := range refs {
-		name, _ := c.localName(ref.FullName)
-		c.includeErrors[wikidot.Normalize(name)] = reason
-		out = append(out, renderer.FetchedPage{FullName: ref.FullName})
-	}
-	return out
 }
 
 // A ref naming this very wiki means the same as one naming no wiki. One naming
@@ -254,22 +176,11 @@ func (c *Callbacks) localName(fullName string) (string, bool) {
 // the block cannot be used to tell a missing page from an unreadable one.
 func (c *Callbacks) NoSuchInclude(fullName string) (string, error) {
 	name, ok := c.localName(fullName)
-	if reason := c.includeErrors[wikidot.Normalize(name)]; reason != "" {
-		return `[[div class="error-block"]]` + c.text(reason, "name", name) + `[[/div]]`, nil
-	}
 	if !ok {
 		return `[[div class="error-block"]]` + c.text("include-off-site", "name", fullName) + `[[/div]]`, nil
 	}
 	return `[[div class="error-block"]]` + c.text("include-missing", "name", name) +
 		` ([[a href="/` + name + `/edit/true" target="_blank"]]` + c.text("include-create") + `[[/a]])[[/div]]`, nil
-}
-
-func (c *Callbacks) NextIncludeLevel() (bool, error) {
-	if c.level <= 0 {
-		return false, nil
-	}
-	c.level--
-	return true, nil
 }
 
 func (c *Callbacks) text(id string, args ...any) string {

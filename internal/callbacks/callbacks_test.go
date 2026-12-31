@@ -17,7 +17,7 @@ type fakeRepo struct {
 
 	moduleName  string
 	moduleParam map[string]string
-	includeSeen []renderer.IncludeRef
+	includeSeen []string
 	includeBody string
 }
 
@@ -45,7 +45,9 @@ func (r *fakeRepo) PageInfo(refs []string) ([]renderer.PartialPageInfo, error) {
 	return out, nil
 }
 
-func (r *fakeRepo) IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
+func (r *fakeRepo) PageImages(string) ([]string, error) { return nil, nil }
+
+func (r *fakeRepo) IncludeSources(refs []string) ([]renderer.FetchedPage, error) {
 	r.includeSeen = refs
 	out := make([]renderer.FetchedPage, 0, len(refs))
 	for _, ref := range refs {
@@ -53,7 +55,7 @@ func (r *fakeRepo) IncludeSources(refs []renderer.IncludeRef) ([]renderer.Fetche
 		if body == "" {
 			body = "内容"
 		}
-		out = append(out, renderer.FetchedPage{FullName: ref.FullName, Content: &body})
+		out = append(out, renderer.FetchedPage{FullName: ref, Content: &body})
 	}
 	return out, nil
 }
@@ -107,8 +109,6 @@ func TestModuleIsInline(t *testing.T) {
 		name string
 		want bool
 	}{
-		{"button", true},
-		{"BUTTON", true},
 		{"css", false},
 		{"listpages", false},
 		{"nosuchmodule", false},
@@ -183,9 +183,9 @@ func TestGetI18nMessage(t *testing.T) {
 		id   string
 		want string
 	}{
-		{"button-copy-clipboard", message(t, "button-copy-clipboard")},
 		{"toc-open", message(t, "toc-open")},
-		{"no-such-message", "no-such-message"},
+		{"toc-open", message(t, "toc-open")},
+		{"no-such-message", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {
@@ -200,47 +200,15 @@ func TestGetI18nMessage(t *testing.T) {
 	}
 }
 
-func TestGetHTMLInjectedCodeSubstitutesIDOnce(t *testing.T) {
+func TestGetHTMLInjectedCodeCarriesTheAPIBridge(t *testing.T) {
 	c := newCallbacks(t, nil)
 
 	got, err := c.GetHTMLInjectedCode("abc-12")
 	if err != nil {
 		t.Fatalf("GetHTMLInjectedCode() err = %v, want nil", err)
 	}
-	if !strings.Contains(got, `id: "abc-12"`) {
-		t.Errorf("output has no %q", `id: "abc-12"`)
-	}
-	if strings.Contains(got, "%s") {
-		t.Errorf("output still contains placeholder %q, want it substituted", "%s")
-	}
-	if !strings.HasPrefix(got, "\n    <script>") {
-		t.Errorf("output prefix = %q, want %q", got[:min(len(got), 16)], "\n    <script>")
-	}
-}
-
-func TestEvaluateExpressionReportsBoolAsInt(t *testing.T) {
-	c := newCallbacks(t, nil)
-	tests := []struct {
-		src  string
-		want renderer.ExpressionResult
-	}{
-		{"1 + 1", renderer.IntExpr(2)},
-		{"1.5", renderer.FloatExpr(1.5)},
-		{"'x'", renderer.StringExpr("x")},
-		{"1 == 1", renderer.IntExpr(1)},
-		{"1 == 2", renderer.IntExpr(0)},
-		{"nonsense", renderer.ExpressionResult{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.src, func(t *testing.T) {
-			got, err := c.EvaluateExpression(tt.src)
-			if err != nil {
-				t.Fatalf("EvaluateExpression(%q) err = %v, want nil", tt.src, err)
-			}
-			if got != tt.want {
-				t.Errorf("EvaluateExpression(%q) = %+v, want %+v", tt.src, got, tt.want)
-			}
-		})
+	if !strings.Contains(got, "const api = new Proxy") {
+		t.Errorf("GetHTMLInjectedCode() has no %q", "const api = new Proxy")
 	}
 }
 
@@ -252,48 +220,6 @@ func TestNormalizePageName(t *testing.T) {
 	}
 	if got != "scp-173" {
 		t.Errorf("NormalizePageName(%q) = %q, want %q", "SCP 173", got, "scp-173")
-	}
-}
-
-func TestNextIncludeLevelStopsAtZero(t *testing.T) {
-	c := newCallbacks(t, &fakeRepo{})
-	for i := range MaxIncludeLevel {
-		ok, err := c.NextIncludeLevel()
-		if err != nil {
-			t.Fatalf("call %d: NextIncludeLevel() err = %v, want nil", i+1, err)
-		}
-		if !ok {
-			t.Fatalf("call %d: NextIncludeLevel() = false, want true", i+1)
-		}
-	}
-	ok, err := c.NextIncludeLevel()
-	if err != nil {
-		t.Fatalf("NextIncludeLevel() err = %v, want nil", err)
-	}
-	if ok {
-		t.Errorf("call %d: NextIncludeLevel() = true, want false", MaxIncludeLevel+1)
-	}
-}
-
-func TestIncludePagesReturnsEmptyContentAfterOverflow(t *testing.T) {
-	repo := &fakeRepo{}
-	c := newCallbacks(t, repo)
-	for range MaxIncludeLevel {
-		c.NextIncludeLevel()
-	}
-
-	got, err := c.IncludePages([]renderer.IncludeRef{{FullName: "SCP 173"}})
-	if err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("len(IncludePages()) = %d, want 1", len(got))
-	}
-	if got[0].Content != nil {
-		t.Errorf("Content = %v, want nil", *got[0].Content)
-	}
-	if repo.includeSeen != nil {
-		t.Error("repository was called after include overflow, want no call")
 	}
 }
 
@@ -311,121 +237,6 @@ func TestNoSuchIncludeReportsMissing(t *testing.T) {
 	}
 }
 
-func TestNoSuchIncludeReportsLoopAfterOverflow(t *testing.T) {
-	c := newCallbacks(t, &fakeRepo{})
-	for range MaxIncludeLevel {
-		c.NextIncludeLevel()
-	}
-	if _, err := c.IncludePages([]renderer.IncludeRef{{FullName: "SCP 173"}}); err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-
-	got, err := c.NoSuchInclude("SCP 173")
-	if err != nil {
-		t.Fatalf("NoSuchInclude() err = %v, want nil", err)
-	}
-	want := `[[div class="error-block"]]` + message(t, "include-loop", "name", "SCP 173") + `[[/div]]`
-	if got != want {
-		t.Errorf("NoSuchInclude() = %q, want %q", got, want)
-	}
-}
-
-func TestIncludePagesStopsAtMaxIncludedBytes(t *testing.T) {
-	repo := &fakeRepo{includeBody: strings.Repeat("x", MaxIncludedBytes/2)}
-	c := newCallbacks(t, repo)
-
-	refs := []renderer.IncludeRef{{FullName: "a"}, {FullName: "b"}, {FullName: "c"}}
-	got, err := c.IncludePages(refs)
-	if err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("len(IncludePages()) = %d, want 3", len(got))
-	}
-	for i, wantContent := range []bool{true, true, false} {
-		if hasContent := got[i].Content != nil; hasContent != wantContent {
-			t.Errorf("IncludePages()[%d] has content = %v, want %v", i, hasContent, wantContent)
-		}
-	}
-}
-
-func TestIncludePagesTakesBackEveryIncludeOfANameOverMaxIncludedBytes(t *testing.T) {
-	repo := &fakeRepo{includeBody: strings.Repeat("x", MaxIncludedBytes/2)}
-	c := newCallbacks(t, repo)
-
-	refs := []renderer.IncludeRef{{FullName: "a"}, {FullName: "b"}, {FullName: "a"}}
-	got, err := c.IncludePages(refs)
-	if err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-	for i, wantContent := range []bool{false, true, false} {
-		if hasContent := got[i].Content != nil; hasContent != wantContent {
-			t.Errorf("IncludePages()[%d] (%s) has content = %v, want %v", i, got[i].FullName, hasContent, wantContent)
-		}
-	}
-}
-
-func TestIncludePagesSkipsRepositoryPastMaxIncludedBytes(t *testing.T) {
-	repo := &fakeRepo{includeBody: strings.Repeat("x", MaxIncludedBytes)}
-	c := newCallbacks(t, repo)
-	if _, err := c.IncludePages([]renderer.IncludeRef{{FullName: "a"}}); err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-
-	repo.includeSeen = nil
-	got, err := c.IncludePages([]renderer.IncludeRef{{FullName: "b"}})
-	if err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-	if got[0].Content != nil {
-		t.Errorf("IncludePages()[0].Content length = %d, want nil", len(*got[0].Content))
-	}
-	if repo.includeSeen != nil {
-		t.Errorf("repository refs = %v, want no call", repo.includeSeen)
-	}
-}
-
-func TestNoSuchIncludeReportsTooLarge(t *testing.T) {
-	repo := &fakeRepo{includeBody: strings.Repeat("x", MaxIncludedBytes)}
-	c := newCallbacks(t, repo)
-	names := []string{"SCP 173", ":other-wiki:component:x"}
-	refs := []renderer.IncludeRef{{FullName: "first"}, {FullName: names[0]}, {FullName: names[1]}}
-	if _, err := c.IncludePages(refs); err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-
-	for _, name := range names {
-		got, err := c.NoSuchInclude(name)
-		if err != nil {
-			t.Fatalf("NoSuchInclude(%q) err = %v, want nil", name, err)
-		}
-		want := `[[div class="error-block"]]` + message(t, "include-too-large", "name", name) + `[[/div]]`
-		if got != want {
-			t.Errorf("NoSuchInclude(%q) = %q, want %q", name, got, want)
-		}
-	}
-}
-
-func TestNoSuchIncludeReportsLoopOffSite(t *testing.T) {
-	c := newCallbacks(t, &fakeRepo{})
-	for range MaxIncludeLevel {
-		c.NextIncludeLevel()
-	}
-	name := ":other-wiki:component:x"
-	if _, err := c.IncludePages([]renderer.IncludeRef{{FullName: name}}); err != nil {
-		t.Fatalf("IncludePages() err = %v, want nil", err)
-	}
-
-	got, err := c.NoSuchInclude(name)
-	if err != nil {
-		t.Fatalf("NoSuchInclude() err = %v, want nil", err)
-	}
-	want := `[[div class="error-block"]]` + message(t, "include-loop", "name", name) + `[[/div]]`
-	if got != want {
-		t.Errorf("NoSuchInclude(%q) = %q, want %q", name, got, want)
-	}
-}
-
 func TestRepositoryBoundCallbacksFailWithoutRepository(t *testing.T) {
 	c := newCallbacks(t, nil)
 
@@ -438,7 +249,7 @@ func TestRepositoryBoundCallbacksFailWithoutRepository(t *testing.T) {
 	if _, err := c.GetPageInfo([]string{"a"}); !errors.Is(err, ErrNoRepository) {
 		t.Errorf("GetPageInfo() err = %v, want ErrNoRepository", err)
 	}
-	if _, err := c.IncludePages([]renderer.IncludeRef{{FullName: "a"}}); !errors.Is(err, ErrNoRepository) {
+	if _, err := c.IncludePages([]string{"a"}); !errors.Is(err, ErrNoRepository) {
 		t.Errorf("IncludePages() err = %v, want ErrNoRepository", err)
 	}
 }
@@ -455,17 +266,11 @@ func TestPureCallbacksWorkWithoutRepository(t *testing.T) {
 	if _, err := c.GetHTMLInjectedCode("x"); err != nil {
 		t.Errorf("GetHTMLInjectedCode() err = %v, want nil", err)
 	}
-	if _, err := c.EvaluateExpression("1"); err != nil {
-		t.Errorf("EvaluateExpression() err = %v, want nil", err)
-	}
 	if _, err := c.NormalizePageName("x"); err != nil {
 		t.Errorf("NormalizePageName() err = %v, want nil", err)
 	}
 	if _, err := c.NoSuchInclude("x"); err != nil {
 		t.Errorf("NoSuchInclude() err = %v, want nil", err)
-	}
-	if _, err := c.NextIncludeLevel(); err != nil {
-		t.Errorf("NextIncludeLevel() err = %v, want nil", err)
 	}
 }
 
@@ -474,7 +279,7 @@ func TestIncludePagesSubstitutesThisVars(t *testing.T) {
 	c := newCallbacks(t, repo)
 	c.SetPageVars(page.NewVars(&db.Article{Title: "Host Title"}, nil, nil, nil))
 
-	got, err := c.IncludePages([]renderer.IncludeRef{{FullName: "component:box"}})
+	got, err := c.IncludePages([]string{"component:box"})
 	if err != nil {
 		t.Fatalf("IncludePages() err = %v, want nil", err)
 	}
@@ -487,7 +292,7 @@ func TestIncludePagesWithoutPageVarsKeepsThisVars(t *testing.T) {
 	repo := &fakeRepo{includeBody: "before %%this|title%% after"}
 	c := newCallbacks(t, repo)
 
-	got, err := c.IncludePages([]renderer.IncludeRef{{FullName: "component:box"}})
+	got, err := c.IncludePages([]string{"component:box"})
 	if err != nil {
 		t.Fatalf("IncludePages() err = %v, want nil", err)
 	}
@@ -501,15 +306,15 @@ func TestIncludePagesTakesARefNamingThisWikiAsLocal(t *testing.T) {
 	c := newCallbacks(t, repo)
 	c.SetSite("lostmedia")
 
-	got, err := c.IncludePages([]renderer.IncludeRef{{FullName: ":lostmedia:component:box"}})
+	got, err := c.IncludePages([]string{":lostmedia:component:box"})
 	if err != nil {
 		t.Fatalf("IncludePages() err = %v, want nil", err)
 	}
 	if len(repo.includeSeen) != 1 {
 		t.Fatalf("len(refs reaching the repository) = %d, want 1", len(repo.includeSeen))
 	}
-	if repo.includeSeen[0].FullName != "component:box" {
-		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0].FullName, "component:box")
+	if repo.includeSeen[0] != "component:box" {
+		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0], "component:box")
 	}
 	if len(got) != 1 {
 		t.Fatalf("len(IncludePages()) = %d, want 1", len(got))
@@ -538,21 +343,18 @@ func TestIncludePagesHandsAnOffSiteRefToTheRepository(t *testing.T) {
 	repo := &fakeRepo{}
 	c := newCallbacks(t, repo)
 
-	got, err := c.IncludePages([]renderer.IncludeRef{
-		{FullName: ":other:component:box"},
-		{FullName: "component:box"},
-	})
+	got, err := c.IncludePages([]string{":other:component:box", "component:box"})
 	if err != nil {
 		t.Fatalf("IncludePages() err = %v, want nil", err)
 	}
 	if len(repo.includeSeen) != 2 {
 		t.Fatalf("len(refs reaching the repository) = %d, want 2", len(repo.includeSeen))
 	}
-	if repo.includeSeen[0].FullName != ":other:component:box" {
-		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0].FullName, ":other:component:box")
+	if repo.includeSeen[0] != ":other:component:box" {
+		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0], ":other:component:box")
 	}
-	if repo.includeSeen[1].FullName != "component:box" {
-		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[1].FullName, "component:box")
+	if repo.includeSeen[1] != "component:box" {
+		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[1], "component:box")
 	}
 	if len(got) != 2 {
 		t.Errorf("len(IncludePages()) = %d, want 2", len(got))
@@ -564,14 +366,14 @@ func TestIncludePagesStripsThisSiteFromARef(t *testing.T) {
 	c := newCallbacks(t, repo)
 	c.SetSite("wikit")
 
-	if _, err := c.IncludePages([]renderer.IncludeRef{{FullName: ":wikit:component:box"}}); err != nil {
+	if _, err := c.IncludePages([]string{":wikit:component:box"}); err != nil {
 		t.Fatalf("IncludePages() err = %v, want nil", err)
 	}
 	if len(repo.includeSeen) != 1 {
 		t.Fatalf("len(refs reaching the repository) = %d, want 1", len(repo.includeSeen))
 	}
-	if repo.includeSeen[0].FullName != "component:box" {
-		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0].FullName, "component:box")
+	if repo.includeSeen[0] != "component:box" {
+		t.Errorf("ref reaching the repository = %q, want %q", repo.includeSeen[0], "component:box")
 	}
 }
 

@@ -20,8 +20,6 @@ import (
 	"github.com/WikitTeam/ProjectWikit/internal/repo"
 )
 
-const envSidecar = "PWIKIT_FTML_SIDECAR"
-
 func render(args []string) error {
 	fs := flag.NewFlagSet("render", flag.ContinueOnError)
 	file := fs.String("file", "", "read wikitext from this file instead of stdin")
@@ -29,11 +27,10 @@ func render(args []string) error {
 	output := fs.String("output", "html", "what to produce: html, text, backlinks, code")
 	dsn := fs.String("dsn", "", "PostgreSQL connection string; without it links are never resolved and includes always miss")
 	dataDir := fs.String("data-dir", "", "state directory holding role icons; defaults to the directory holding the executable")
-	sidecar := fs.String("sidecar", os.Getenv(envSidecar), "path to the ftml sidecar binary; without it the linked-in ftml is used")
 	trace := fs.String("trace", "", "write the callback sequence to this file, or - for stderr")
-	pageName := fs.String("page", "page", "page name reported to ftml")
-	category := fs.String("category", "_default", "page category reported to ftml")
-	domain := fs.String("domain", "example.org", "site domain reported to ftml")
+	pageName := fs.String("page", "page", "name of the page being rendered")
+	category := fs.String("category", "_default", "category of the page being rendered")
+	domain := fs.String("domain", "example.org", "domain of the site the page belongs to")
 	siteSlug := fs.String("site", "", "site slug an include may name to mean this wiki")
 	modules := fs.String("modules", "real", "how to answer modules: real, stub")
 	if err := fs.Parse(args); err != nil {
@@ -56,11 +53,7 @@ func render(args []string) error {
 	}
 
 	ctx := context.Background()
-	engine, closeEngine, err := newRenderer(*sidecar)
-	if err != nil {
-		return err
-	}
-	defer closeEngine()
+	engine := renderer.Wikitm{}
 
 	bundle, err := i18n.Load("")
 	if err != nil {
@@ -108,7 +101,7 @@ func render(args []string) error {
 		handler = recorder
 	}
 
-	info := renderer.PageInfo{Page: *pageName, Category: *category, Site: *siteSlug, Domain: *domain, Title: *pageName}
+	info := renderer.PageInfo{Page: *pageName, Category: *category, Site: *siteSlug, Domain: *domain, Title: *pageName, Exists: article != nil}
 	if err := emit(ctx, engine, *output, source, info, handler, renderer.Mode(*mode)); err != nil {
 		return err
 	}
@@ -242,11 +235,18 @@ func (r cliRepository) PageInfo(refs []string) ([]renderer.PartialPageInfo, erro
 	return r.data.PageInfo(refs)
 }
 
-func (r cliRepository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
+func (r cliRepository) PageImages(fullName string) ([]string, error) {
+	if r.data == nil {
+		return nil, nil
+	}
+	return r.data.PageImages(fullName)
+}
+
+func (r cliRepository) IncludeSources(refs []string) ([]renderer.FetchedPage, error) {
 	if r.data == nil {
 		out := make([]renderer.FetchedPage, 0, len(refs))
 		for _, ref := range refs {
-			out = append(out, renderer.FetchedPage{FullName: ref.FullName})
+			out = append(out, renderer.FetchedPage{FullName: ref})
 		}
 		return out, nil
 	}

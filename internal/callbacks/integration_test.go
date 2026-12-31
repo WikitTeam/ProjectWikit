@@ -2,14 +2,12 @@ package callbacks
 
 import (
 	"context"
-	"github.com/WikitTeam/ProjectWikit/internal/page"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/WikitTeam/ProjectWikit/internal/i18n"
+	"github.com/WikitTeam/ProjectWikit/internal/page"
 	"github.com/WikitTeam/ProjectWikit/internal/renderer"
-	"github.com/WikitTeam/ProjectWikit/internal/renderer/sidecar"
 )
 
 type siteRepo struct {
@@ -38,11 +36,13 @@ func (r siteRepo) PageInfo(refs []string) ([]renderer.PartialPageInfo, error) {
 	return out, nil
 }
 
-func (r siteRepo) IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
+func (r siteRepo) PageImages(string) ([]string, error) { return nil, nil }
+
+func (r siteRepo) IncludeSources(refs []string) ([]renderer.FetchedPage, error) {
 	out := make([]renderer.FetchedPage, 0, len(refs))
 	for _, ref := range refs {
-		page := renderer.FetchedPage{FullName: ref.FullName}
-		if r.existing[ref.FullName] {
+		page := renderer.FetchedPage{FullName: ref}
+		if r.existing[ref] {
 			body := "**被包含的内容**"
 			page.Content = &body
 		}
@@ -53,15 +53,7 @@ func (r siteRepo) IncludeSources(refs []renderer.IncludeRef) ([]renderer.Fetched
 
 func renderWith(t *testing.T, source string) string {
 	t.Helper()
-	binary := os.Getenv(sidecar.EnvBinary)
-	if binary == "" {
-		t.Skipf("%s not set, skipping the real render chain test", sidecar.EnvBinary)
-	}
-	r, err := sidecar.New(binary)
-	if err != nil {
-		t.Fatalf("sidecar.New(%q) err = %v, want nil", binary, err)
-	}
-	t.Cleanup(func() { r.Close() })
+	r := renderer.Wikitm{}
 
 	bundle, err := i18n.Load("")
 	if err != nil {
@@ -107,28 +99,5 @@ func TestRealRenderUsesI18nCatalog(t *testing.T) {
 	want := message(t, "footnote-block-title")
 	if !strings.Contains(got, want) {
 		t.Errorf("RenderHTML() = %q, want substring %q", got, want)
-	}
-}
-
-func TestRealRenderMatchesDjangoExpressionOutput(t *testing.T) {
-	tests := []struct {
-		expr string
-		want string
-	}{
-		{"1 == 1", "<p>1</p>"},
-		{"1 == 2", "<p>0</p>"},
-		{"1 + 1", "<p>2</p>"},
-		{"2 ^ 3", "<p>1</p>"},
-		{"sin(0)", "<p></p>"},
-		{"round(2.5)", "<p>2</p>"},
-		{"'a' or 'b'", "<p>1</p>"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.expr, func(t *testing.T) {
-			got := strings.TrimSpace(renderWith(t, "[[#expr "+tt.expr+"]]"))
-			if got != tt.want {
-				t.Errorf("[[#expr %s]] = %q, want %q", tt.expr, got, tt.want)
-			}
-		})
 	}
 }

@@ -12,7 +12,7 @@ and continuing where Wikidot has stood still.
 The project owes its existence and much of its early direction to
 RuFoundation, and some parts are still derived from it (see [NOTICE](NOTICE)).
 
-Wikidot syntax parsing uses [FTML-WIKIT](https://github.com/WikitTeam/ProjectWikit/tree/main/ftml), a hard fork of Wikijump's [FTML](https://github.com/scpwiki/ftml). Upstream FTML focuses on the subset of Wikidot syntax considered well-formed, and as a result, some syntax constructs do not remain compatible. The fork is maintained separately and is not expected to merge back. Our goal is to achieve exact compatibility with Wikidot's output.
+Wikidot syntax is rendered by [Wikit Markup](https://github.com/WikitTeam/wikit-markup), a Go renderer that makes pages come out with the same HTML as on Wikidot.
 
 ## What it does
 

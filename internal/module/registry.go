@@ -15,7 +15,6 @@ type Info struct {
 
 var registry = map[string]Info{
 	"applicationform":      {Name: "applicationform"},
-	"button":               {Name: "button", Inline: true},
 	"chatroom":             {Name: "chatroom"},
 	"poll":                 {Name: "poll", HasContent: true},
 	"comments":             {Name: "comments"},
@@ -30,8 +29,6 @@ var registry = map[string]Info{
 	"forumstart":           {Name: "forumstart"},
 	"forumthread":          {Name: "forumthread"},
 	"frontforum":           {Name: "frontforum", HasContent: true, ItemBody: true},
-	"gallery":              {Name: "gallery"},
-	"gallerylist":          {Name: "gallerylist", HasContent: true},
 	"input":                {Name: "input", HasContent: true},
 	"interwiki":            {Name: "interwiki", HasContent: true, Removed: true},
 	"listedits":            {Name: "listedits", HasContent: true, ItemBody: true},

@@ -25,7 +25,6 @@ type serveOptions struct {
 	staticDir     *string
 	database      *string
 	secret        *string
-	sidecar       *string
 	noMigrate     *bool
 	uploadLimit   *string
 	storageLimit  *string
@@ -60,7 +59,6 @@ func newServeOptions() *serveOptions {
 		staticDir:     fs.String("static-dir", "", "directory holding the frontend asset bundle"),
 		database:      fs.String("database", "", "PostgreSQL connection string; empty runs the bundled PostgreSQL"),
 		secret:        fs.String("secret-key", "", "key the session cookie is signed with; defaults to one pwikit makes and keeps in secrets/"+sessionKeyFile),
-		sidecar:       fs.String("sidecar", "", "path to the ftml sidecar binary; without it the linked-in ftml is used"),
 		noMigrate:     fs.Bool("no-migrate", false, "start without applying pending schema migrations"),
 		uploadLimit:   fs.String("upload-limit", "0", "size the files still attached to pages may reach, such as 4GB; 0 for no ceiling"),
 		storageLimit:  fs.String("storage-limit", "0", "size every file on disk may reach, deleted ones counted; 0 for no ceiling"),
@@ -134,7 +132,6 @@ func (o *serveOptions) resolve(cfg config.File) (entry.Mode, error) {
 	}
 	*o.database = pick("database", envDatabase, cfg.Database)
 	*o.secret = pick("secret-key", envSecretKey, "")
-	*o.sidecar = pick("sidecar", envSidecar, "")
 	*o.trusted = pick("trusted-proxies", "", strings.Join(cfg.Server.TrustedProxies, ","))
 	*o.uploadLimit = pick("upload-limit", envUploadLimit, cfg.Server.UploadLimit)
 	*o.storageLimit = pick("storage-limit", envStorageLimit, cfg.Server.StorageLimit)
@@ -180,7 +177,6 @@ func (o *serveOptions) resolveDev(cfg config.File) (entry.Mode, error) {
 	}
 	*o.database = setting(o.fs, "database", envDatabase, cfg.Database, "")
 	*o.secret = setting(o.fs, "secret-key", envSecretKey, "", "")
-	*o.sidecar = setting(o.fs, "sidecar", envSidecar, "", "")
 	*o.uploadLimit = setting(o.fs, "upload-limit", envUploadLimit, cfg.Server.UploadLimit, "0")
 	*o.storageLimit = setting(o.fs, "storage-limit", envStorageLimit, cfg.Server.StorageLimit, "0")
 	*o.maxFile = setting(o.fs, "max-file", "", cfg.Uploads.MaxFile, "")

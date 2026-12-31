@@ -1,5 +1,5 @@
 // Package page holds the state of one page render and the substitutions that
-// run before ftml sees the source.
+// run before the renderer sees the source.
 package page
 
 import (
@@ -141,7 +141,7 @@ func ThisVars(source string, vars *Vars) string {
 // PreRender is everything the source goes through on its way to the renderer.
 // Both passes are blind to code blocks, the way a %% pair in prose already is.
 func PreRender(source string, vars *Vars) string {
-	return Galleries(Buttons(Inputs(ThisVars(source, vars))))
+	return Inputs(ThisVars(source, vars))
 }
 
 // PageVars is the pass the category template goes through, where a variable

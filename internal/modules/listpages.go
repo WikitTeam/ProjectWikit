@@ -255,8 +255,8 @@ func pathParamsObject(params page.PathParams) wikijson.Object {
 	return out
 }
 
-// The keys are sorted because the order ftml hands them over in is not stable,
-// and an attribute that changes between two renders cannot be compared.
+// The keys are sorted because a map has no stable order, and an attribute
+// that changes between two renders cannot be compared.
 func paramsObject(params map[string]string, null map[string]bool) wikijson.Object {
 	keys := make([]string, 0, len(params))
 	for key := range params {

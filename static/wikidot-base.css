@@ -598,17 +598,12 @@ code {
 	text-align: center;
 	padding: 0.5em 0;
 	height: 1%; /* for IE to blink ;-) */
-    display: none;
 }
 .equation-number{
 	float: right;
 	margin-top: 1em;
 	font-size: 110%;
 }
-.math-inline {
-    display: none;
-}
-
 #MathJax_Message {
     display: none !important;
 }

@@ -377,7 +377,7 @@ func serve(ctx context.Context, args []string) (err error) {
 		},
 	}
 	stack, err := newPageStack(conn, p, assets, notFound, trust, files, uploads,
-		*o.sidecar, *o.secret, cfg, board, log)
+		*o.secret, cfg, board, log)
 	if err != nil {
 		return err
 	}

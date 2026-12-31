@@ -74,8 +74,6 @@ func (r *Repository) PageInfo(refs []string) ([]renderer.PartialPageInfo, error)
 	for _, ref := range refs {
 		title, ok := titles[ref]
 		if !ok {
-			// fetch_internal_links omits missing pages instead of reporting
-			// exists=false; ftml treats an absent entry as a red link.
 			continue
 		}
 		info := renderer.PartialPageInfo{FullName: ref, Exists: true}
@@ -111,11 +109,32 @@ func (r *Repository) viewable(refs []string) (func(string) bool, error) {
 	}, nil
 }
 
-func (r *Repository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.FetchedPage, error) {
+func (r *Repository) PageImages(fullName string) ([]string, error) {
+	article, err := r.db.ArticleByName(r.ctx, r.siteID(), fullName)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	files, err := r.db.ArticleFiles(r.ctx, article.ID)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range files {
+		if strings.HasPrefix(f.MimeType, "image/") {
+			out = append(out, f.Name)
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) IncludeSources(refs []string) ([]renderer.FetchedPage, error) {
 	names := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		if slug, _ := wikidot.SplitSiteRef(ref.FullName); slug == "" {
-			names = append(names, ref.FullName)
+		if slug, _ := wikidot.SplitSiteRef(ref); slug == "" {
+			names = append(names, ref)
 		}
 	}
 	sources, err := r.db.ArticleSources(r.ctx, r.siteID(), names)
@@ -128,10 +147,10 @@ func (r *Repository) IncludeSources(refs []renderer.IncludeRef) ([]renderer.Fetc
 	}
 	out := make([]renderer.FetchedPage, 0, len(refs))
 	for _, ref := range refs {
-		page := renderer.FetchedPage{FullName: ref.FullName}
-		slug, name := wikidot.SplitSiteRef(ref.FullName)
+		page := renderer.FetchedPage{FullName: ref}
+		slug, name := wikidot.SplitSiteRef(ref)
 		if slug == "" {
-			if source, ok := sources[ref.FullName]; ok && views(ref.FullName) {
+			if source, ok := sources[ref]; ok && views(ref) {
 				page.Content = &source
 			}
 			out = append(out, page)

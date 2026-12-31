@@ -2,16 +2,13 @@ import React from 'react'
 import { setLanguage } from '~util/i18n'
 import { renderTo } from '~util/react-render-into'
 import { showErrorModal } from '~util/wikidot-modal'
-import './articles/auto-resize-iframe'
 import { makeButtons } from './articles/buttons'
 import { makeCodeBlock } from './articles/codeblock'
-import { makeCollapsible } from './articles/collapsible'
 import { makeDate } from './articles/date'
 import { makeFootnote } from './articles/footnote'
 import { makeInputState, keepInputState } from './articles/input-state'
 import Chatroom from './chat/chatroom'
 import Poll from './poll/poll'
-import { makeInterwiki } from './articles/interwiki'
 import { makeLightbox } from './articles/lightbox'
 import { makeListPages } from './articles/list-pages'
 import { makeNewPageModule } from './articles/newpage'
@@ -19,8 +16,6 @@ import { makeStarsRateModule } from './articles/rate-stars'
 import { makeUpDownRateModule } from './articles/rate-updown'
 import { makeRefForm } from './articles/ref-form'
 import { makeSiteChanges } from './articles/site-changes'
-import { makeTabView } from './articles/tabview'
-import { makeTOC } from './articles/toc'
 import { makeTopBar } from './articles/top-bar'
 import { makeWantedPages } from './articles/wanted-pages'
 import AdminSusUsers from './entrypoints/admin-sus-users'
@@ -104,11 +99,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const processNode = (node: HTMLElement) => {
     try {
       if (!node.classList || node.classList.contains('w-fake-node')) return
-      if (node.classList.contains('w-collapsible')) {
-        makeCollapsible(node)
-      } else if (node.classList.contains('w-tabview')) {
-        makeTabView(node)
-      } else if (node.classList.contains('w-rate-module')) {
+      if (node.classList.contains('w-rate-module')) {
         makeUpDownRateModule(node)
       } else if (node.classList.contains('w-stars-rate-module')) {
         makeStarsRateModule(node)
@@ -116,8 +107,6 @@ window.addEventListener('DOMContentLoaded', () => {
         makeListPages(node)
       } else if (node.classList.contains('w-wanted-pages')) {
         makeWantedPages(node)
-      } else if (node.classList.contains('w-toc')) {
-        makeTOC(node)
       } else if (node.classList.contains('w-post-likes')) {
         makePostLikes(node)
       } else if (node.classList.contains('w-forum-post-options')) {
@@ -128,20 +117,20 @@ window.addEventListener('DOMContentLoaded', () => {
         makeRecentPosts(node)
       } else if (node.classList.contains('w-site-changes')) {
         makeSiteChanges(node)
-      } else if (node.classList.contains('w-date')) {
+      } else if (node.classList.contains('odate') && node.dataset.timestamp) {
         makeDate(node)
-      } else if (node.classList.contains('w-footnoteref')) {
+      } else if (node.tagName === 'A' && node.classList.contains('footnoteref')) {
         makeFootnote(node)
-      } else if (node.classList.contains('w-code')) {
+      } else if (node.tagName === 'CODE' && node.parentElement?.parentElement?.classList.contains('code')) {
         makeCodeBlock(node)
+      } else if (node.classList.contains('foldable-list-container')) {
+        ;(window as any).WIKITM?.page?.fixers?.foldableLists?.(node.parentElement)
       } else if (node.classList.contains('w-ref-form')) {
         makeRefForm(node)
       } else if (node.classList.contains('w-newpage-module')) {
         makeNewPageModule(node)
       } else if (node.classList.contains('input-box')) {
         makeInputState(node)
-      } else if (node.classList.contains('w-interwiki')) {
-        makeInterwiki(node)
       } else if (node.classList.contains('w-admin-sus-users')) {
         renderTo(node, <AdminSusUsers />)
       } else if (node.classList.contains('w-chatroom')) {

@@ -8,5 +8,8 @@ export function makeCodeBlock(node: HTMLElement) {
   ;(node as any)._blockcode = true
   // end hack
 
+  const language = node.closest('div.code')?.className.match(/\blanguage-([\w+#-]+)/)?.[1]
+  if (!language || !hljs.getLanguage(language)) return
+  node.classList.add(`language-${language}`)
   hljs.highlightElement(node)
 }

@@ -44,7 +44,7 @@ func TestNamesTurnDirectoriesIntoCategories(t *testing.T) {
 			t.Errorf("Names() = %v, want it to contain %q", got, want)
 		}
 	}
-	for _, unwanted := range []string{"nav/top", "main.ftml", "pages/main"} {
+	for _, unwanted := range []string{"nav/top", "main.wikitm", "pages/main"} {
 		if slices.Contains(got, unwanted) {
 			t.Errorf("Names() contains %q, want it absent", unwanted)
 		}
