@@ -9,26 +9,26 @@ get_page_info([exists missing])
 == module-plain ==
 module_is_inline(Rate)
 module_has_body(Rate)
-render_module(Rate, {}, body="")
 module_is_inline(Rate)
+render_module(Rate, {}, body="")
 
 == module-params ==
 module_is_inline(Rate)
 module_has_body(Rate)
-render_module(Rate, {limit="5", showVotes="true"}, body="")
 module_is_inline(Rate)
+render_module(Rate, {limit="5", showVotes="true"}, body="")
 
 == module-needs-body-inline ==
 module_is_inline(ListPages)
 module_has_body(ListPages)
-render_module(ListPages, {category="scp", perPage="20"}, body="")
 module_is_inline(ListPages)
+render_module(ListPages, {category="scp", perPage="20"}, body="")
 
 == module-body ==
 module_is_inline(ListPages)
 module_has_body(ListPages)
-render_module(ListPages, {}, body="%%title%%")
 module_is_inline(ListPages)
+render_module(ListPages, {}, body="%%title%%")
 
 == include-hit ==
 normalize_page_name("exists")

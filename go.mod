@@ -4,7 +4,7 @@ go 1.26.4
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/WikitTeam/wikit-markup v0.7.1
+	github.com/WikitTeam/wikit-markup v0.7.2
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/extism/go-sdk v1.7.1
 	github.com/jackc/pgx/v5 v5.14.1
