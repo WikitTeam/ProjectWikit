@@ -11,6 +11,33 @@ function nearestById(from: HTMLElement, id: string): HTMLElement | null {
   return null
 }
 
+let openRef: HTMLElement | null = null
+let closeOpen = () => {}
+let touchBound = false
+
+function bindTouch() {
+  if (touchBound) return
+  touchBound = true
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !openRef) return
+    const target = e.target as Node
+    const tip = document.querySelector('.hovertip.w-footnote-hovertip')
+    if (openRef.contains(target) || tip?.contains(target)) return
+    closeOpen()
+  })
+  document.addEventListener(
+    'click',
+    e => {
+      const ref = (e.target as Element | null)?.closest?.('a.footnoteref') as any
+      if (ref?._footnoteTap?.(e)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    },
+    true,
+  )
+}
+
 export function makeFootnote(node: HTMLElement) {
   // hack: mark node as already processed because it was
   if ((node as any)._footnote) {
@@ -19,7 +46,7 @@ export function makeFootnote(node: HTMLElement) {
   ;(node as any)._footnote = true
   // end hack
 
-  const el = nearestById(node, node.id.replace(/^footnoteref-/, 'footnote-'))
+  const el = nearestById(node, node.id.replace(/^footnoteref-(\d+)(?:-\d+)?$/, 'footnote-$1'))
 
   if (!el) {
     return
@@ -96,17 +123,37 @@ export function makeFootnote(node: HTMLElement) {
     hide(footnoteHovertip)
     footnoteHeading.textContent = ''
     footnoteContent.innerHTML = ''
+    if (openRef === node) openRef = null
   }
 
-  node.addEventListener('mouseover', e => {
+  let touched = false
+  node.addEventListener('pointerdown', e => {
+    touched = e.pointerType === 'touch'
+  })
+
+  node.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'touch') enableAndPosition(e.clientX, e.clientY)
+  })
+
+  node.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'touch') disable()
+  })
+
+  node.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch') position(e.clientX, e.clientY)
+  })
+
+  ;(node as any)._footnoteTap = (e: MouseEvent) => {
+    if (!touched) return false
+    if (openRef === node) {
+      disable()
+      return false
+    }
+    closeOpen()
     enableAndPosition(e.clientX, e.clientY)
-  })
-
-  node.addEventListener('mouseout', () => {
-    disable()
-  })
-
-  node.addEventListener('mousemove', e => {
-    position(e.clientX, e.clientY)
-  })
+    openRef = node
+    closeOpen = disable
+    return true
+  }
+  bindTouch()
 }
