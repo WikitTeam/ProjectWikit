@@ -467,9 +467,14 @@ func sectionIndex(name string) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	n, err := strconv.Atoi(strings.TrimSpace(arg))
-	if err != nil || n < 1 {
+	if arg == "" || strings.Trim(arg, "0123456789") != "" {
 		return 0, false
+	}
+	// Zero and out-of-range digits still count and resolve to empty. Templates
+	// write content{0} to hide a tag from the outer ListPages.
+	n, err := strconv.Atoi(arg)
+	if err != nil {
+		return 0, true
 	}
 	return n, true
 }
@@ -482,7 +487,7 @@ func (v *Vars) contentSection(n int) (string, bool) {
 	sections := sectionBreak.Split(source, -1)
 	// An index past the last section resolves to empty rather than staying
 	// unresolved, so a section nobody has written yet renders blank.
-	if n > len(sections) {
+	if n < 1 || n > len(sections) {
 		return "", true
 	}
 	return strings.Trim(sections[n-1], "\r\n"), true

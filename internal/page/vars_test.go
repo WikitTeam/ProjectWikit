@@ -948,12 +948,29 @@ func TestLookupContentSectionWithoutBreaks(t *testing.T) {
 	}
 }
 
+func TestLookupContentSectionZeroIsEmpty(t *testing.T) {
+	src := newFakeSource()
+	src.source = sectionedSource
+	v := NewVars(testArticle(), nil, src, nil)
+
+	for _, name := range []string{"content{0}", "content{99999999999999999999}"} {
+		got, ok := v.Lookup(name)
+		if !ok {
+			t.Errorf("Lookup(%q) = _, false, want true", name)
+			continue
+		}
+		if got != "" {
+			t.Errorf("Lookup(%q) = %q, want %q", name, got, "")
+		}
+	}
+}
+
 func TestLookupContentSectionRejectsBadIndex(t *testing.T) {
 	src := newFakeSource()
 	src.source = sectionedSource
 	v := NewVars(testArticle(), nil, src, nil)
 
-	for _, name := range []string{"content{0}", "content{-1}", "content{x}", "content{}", "content{1"} {
+	for _, name := range []string{"content{-1}", "content{x}", "content{}", "content{1", "content{ 1 }", "content{+1}"} {
 		if _, ok := v.Lookup(name); ok {
 			t.Errorf("Lookup(%q) = _, true, want false", name)
 		}
