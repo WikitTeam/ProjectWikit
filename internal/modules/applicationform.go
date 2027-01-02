@@ -121,15 +121,22 @@ func noticeBlock(text string) string {
 // The outcome comes back as a path parameter rather than a query string
 // because that is the only part of the URL a page render can see.
 func submittedNotice(env module.Env, pc *page.Context, key string) string {
-	switch pc.PathParams.Get(key) {
+	outcome := pc.PathParams.Get(key)
+	switch outcome {
 	case "ok":
-		return `<div class="success-block" data-popup="` + key + `"><p>` +
-			escape.HTML(env.Text("module-"+key+"-ok")) + `</p></div>` + "\n"
+		return popupBlock("success-block", key, outcome, env.Text("module-"+key+"-ok"))
 	case "":
 		return ""
+	case "pending":
+		return ""
 	case "too-many", "too-soon", "locked":
-		return noticeBlock(env.Text("module-" + key + "-" + pc.PathParams.Get(key)))
+		return popupBlock("error-block", key, outcome, env.Text("module-"+key+"-"+outcome))
 	default:
-		return noticeBlock(env.Text("module-" + key + "-failed"))
+		return popupBlock("error-block", key, outcome, env.Text("module-"+key+"-failed"))
 	}
+}
+
+func popupBlock(class, key, outcome, text string) string {
+	return `<div class="` + class + `" data-popup="` + key + `" data-outcome="` + escape.HTML(outcome) + `"><p>` +
+		escape.HTML(text) + `</p></div>` + "\n"
 }

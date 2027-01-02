@@ -102,7 +102,7 @@ func (h *TicketHandler) submit(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case kind == db.MembershipApplyKind && open > 0:
-		back(w, r, "applied", "failed")
+		back(w, r, "applied", "pending")
 		return
 	case open >= maxOpenTickets:
 		back(w, r, "applied", "too-many")

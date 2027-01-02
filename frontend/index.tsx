@@ -72,9 +72,11 @@ function makeSignupClosed() {
 }
 
 function makeSubmittedPopup() {
-  document.querySelectorAll('.success-block[data-popup]').forEach((node: HTMLElement) => {
-    const suffix = '/' + node.dataset.popup + '/ok'
-    showInfoModal(node.textContent!.trim())
+  document.querySelectorAll('.success-block[data-popup], .error-block[data-popup]').forEach((node: HTMLElement) => {
+    const suffix = '/' + node.dataset.popup + '/' + (node.dataset.outcome || 'ok')
+    const text = node.textContent!.trim()
+    if (node.classList.contains('error-block')) showErrorModal(text)
+    else showInfoModal(text)
     node.remove()
     const path = location.pathname.replace(/\/$/, '')
     if (path.endsWith(suffix)) {
@@ -107,6 +109,11 @@ window.addEventListener('DOMContentLoaded', () => {
   makeTopBar()
   makeSignupClosed()
   makeSubmittedPopup()
+  document.querySelectorAll('form.w-application-form, form.w-membership-password, form.w-membership-quiz').forEach((form: HTMLFormElement) => {
+    form.addEventListener('submit', () => {
+      form.querySelectorAll('input[type=submit], button[type=submit]').forEach((button: HTMLInputElement) => (button.disabled = true))
+    })
+  })
 
   // add new things here!
   const processNode = (node: HTMLElement) => {
