@@ -80,6 +80,10 @@ func (m moduleData) ArticleByRef(ref string) (*db.Article, error) {
 	return m.repo.db.ArticleByName(m.repo.ctx, m.repo.siteID(), ref)
 }
 
+func (m moduleData) MaxNumberedName(category string) (int64, error) {
+	return m.repo.db.MaxNumberedName(m.repo.ctx, m.repo.siteID(), category)
+}
+
 func (m moduleData) ForumThreadsInCategories(categoryIDs []int64, offset, limit int) ([]db.ForumThread, error) {
 	return m.repo.db.ForumThreadsInCategories(m.repo.ctx, categoryIDs, offset, limit)
 }

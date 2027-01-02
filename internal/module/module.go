@@ -34,6 +34,7 @@ type Data interface {
 	WantedLinkCount(f db.WantedFilter) (int, error)
 	ArticleTagIDs(articleID int64) ([]int64, error)
 	ArticleByRef(ref string) (*db.Article, error)
+	MaxNumberedName(category string) (int64, error)
 	UserByUsername(name string) (*db.User, error)
 	UserByWikidotName(name string) (*db.User, error)
 	SiteRatingMode() (string, error)

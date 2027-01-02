@@ -925,3 +925,39 @@ func TestArticleLinksAreReadBackPerSite(t *testing.T) {
 		t.Errorf("len(LinksTo(other site, %q)) = %d, want 0", to, len(elsewhere))
 	}
 }
+
+func TestMaxNumberedName(t *testing.T) {
+	d := writeTestDB(t)
+	ctx := context.Background()
+	site := seedSiteID(t, d)
+	category := "probe-numbered-" + time.Now().Format("20060102150405000000")
+	t.Cleanup(func() {
+		if _, err := d.pool.Exec(context.Background(), `DELETE FROM web_article WHERE site_id = $1 AND category = $2`, site, category); err != nil {
+			t.Errorf("clean up numbered articles err = %v, want nil", err)
+		}
+	})
+
+	got, err := d.MaxNumberedName(ctx, site, category)
+	if err != nil {
+		t.Fatalf("MaxNumberedName(empty) err = %v, want nil", err)
+	}
+	if got != 0 {
+		t.Errorf("MaxNumberedName(empty) = %d, want 0", got)
+	}
+
+	for _, name := range []string{"2", "10", "9", "10a", "a10", "1234567890123456789"} {
+		_, err := d.pool.Exec(ctx, `
+INSERT INTO web_article (site_id, category, name, title, locked, created_at, updated_at, media_name)
+VALUES ($1, $2, $3, 'Probe', false, now(), now(), $4)`, site, category, name, category+"-"+name)
+		if err != nil {
+			t.Fatalf("insert %s:%s err = %v, want nil", category, name, err)
+		}
+	}
+	got, err = d.MaxNumberedName(ctx, site, category)
+	if err != nil {
+		t.Fatalf("MaxNumberedName() err = %v, want nil", err)
+	}
+	if got != 10 {
+		t.Errorf("MaxNumberedName() = %d, want 10", got)
+	}
+}

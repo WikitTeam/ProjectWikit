@@ -148,6 +148,14 @@ func newPageCheck(env module.Env, params map[string]string) (wikijson.Object, er
 	if wanted == "" {
 		return nil, &module.Error{Message: env.Text("module-newpage-no-name")}
 	}
+	title := ""
+	if params["numbered"] == "yes" {
+		next, err := nextNumberedName(env, category)
+		if err != nil {
+			return nil, err
+		}
+		title, wanted = wanted, next
+	}
 	if category != "" {
 		wanted = category + ":" + wanted
 	}
@@ -167,7 +175,19 @@ func newPageCheck(env module.Env, params map[string]string) (wikijson.Object, er
 	if tags := strings.Fields(strings.ReplaceAll(params["tags"], ",", " ")); len(tags) > 0 {
 		target += "/tags/" + url.PathEscape(strings.Join(tags, "+"))
 	}
+	if title != "" {
+		target += "/title/" + url.PathEscape(title)
+	}
 	return wikijson.Object{{Key: "url", Value: target}}, nil
+}
+
+func nextNumberedName(env module.Env, category string) (string, error) {
+	slug, _ := wikidot.Split(wikidot.Denormalize(wikidot.Normalize(category + ":0")))
+	last, err := env.Data.MaxNumberedName(slug)
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(last+1, 10), nil
 }
 
 func keepColons(name string) string {

@@ -46,6 +46,19 @@ const articleColumns = `id, category, name, title, parent_id, locked, created_at
 
 const prefixedArticleColumns = `a.id, a.category, a.name, a.title, a.parent_id, a.locked, a.created_at, a.updated_at, a.media_name`
 
+var qMaxNumberedName = register("MaxNumberedName", `
+SELECT COALESCE(MAX(name::bigint), 0)
+FROM web_article
+WHERE site_id = $1 AND category = $2 AND name ~ '^[0-9]{1,18}$'`)
+
+func (d *DB) MaxNumberedName(ctx context.Context, siteID int64, category string) (int64, error) {
+	var n int64
+	if err := d.pool.QueryRow(ctx, qMaxNumberedName, siteID, category).Scan(&n); err != nil {
+		return 0, fmt.Errorf("max numbered name in %q: %w", category, err)
+	}
+	return n, nil
+}
+
 var qArticleByName = register("ArticleByName", `
 SELECT `+articleColumns+`
 FROM web_article

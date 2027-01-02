@@ -119,3 +119,53 @@ func TestNewPageCheckAddsTagsToTheURL(t *testing.T) {
 		}
 	}
 }
+
+type numberedData struct {
+	listData
+	last  map[string]int64
+	asked string
+}
+
+func (d *numberedData) MaxNumberedName(category string) (int64, error) {
+	d.asked = category
+	return d.last[category], nil
+}
+
+func TestNewPageCheckNumbered(t *testing.T) {
+	cases := []struct {
+		category, typed string
+		last            int64
+		wantAsked       string
+		wantURL         string
+	}{
+		{"issue", "Broken avatar", 41, "issue", "/issue:42/edit/true/title/Broken%20avatar"},
+		{"Issue", "a/b", 0, "issue", "/issue:1/edit/true/title/a%2Fb"},
+		{"", "First", 6, "_default", "/7/edit/true/title/First"},
+	}
+	for _, c := range cases {
+		data := &numberedData{last: map[string]int64{c.wantAsked: c.last}}
+		env := module.Env{Data: data}
+		got, err := newPageCheck(env, map[string]string{"new_fullname": c.typed, "category": c.category, "numbered": "yes"})
+		if err != nil {
+			t.Fatalf("newPageCheck(%q, %q) err = %v, want nil", c.category, c.typed, err)
+		}
+		if data.asked != c.wantAsked {
+			t.Errorf("newPageCheck(%q, %q) asked MaxNumberedName(%q), want %q", c.category, c.typed, data.asked, c.wantAsked)
+		}
+		if url := got[0].Value; url != c.wantURL {
+			t.Errorf("newPageCheck(%q, %q).url = %v, want %q", c.category, c.typed, url, c.wantURL)
+		}
+	}
+}
+
+func TestRenderNewPageCarriesNumbered(t *testing.T) {
+	env := forumEnv(t)
+	got, err := renderNewPage(env, map[string]string{"numbered": "yes"}, "")
+	if err != nil {
+		t.Fatalf("renderNewPage(numbered) err = %v, want nil", err)
+	}
+	want := `&quot;numbered&quot;: &quot;yes&quot;`
+	if !strings.Contains(got, want) {
+		t.Errorf("renderNewPage(numbered) = %q, want it to contain %q", got, want)
+	}
+}

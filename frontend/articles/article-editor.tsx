@@ -240,7 +240,7 @@ const ArticleEditor: React.FC<Props> = ({
   }
 
   useEffect(() => {
-    setTitle(isNew ? guessTitle(pageId) : '')
+    setTitle(isNew ? (pathParams?.['title'] ?? guessTitle(pageId)) : '')
     setPreviewOriginalTitle(getElement(previewTitleElement)?.innerText)
     setPreviewOriginalTitleDisplay(getElement(previewTitleElement)?.style?.display)
     setPreviewOriginalBody(getElement(previewBodyElement)?.innerHTML)

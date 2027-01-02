@@ -26,6 +26,9 @@ func renderNewPage(env module.Env, params map[string]string, _ string) (string, 
 	if tags := params["tags"]; tags != "" {
 		fields = append(fields, wikijson.Field{Key: "tags", Value: tags})
 	}
+	if params["numbered"] == "yes" {
+		fields = append(fields, wikijson.Field{Key: "numbered", Value: "yes"})
+	}
 	config, err := wikijson.Marshal(fields)
 	if err != nil {
 		return "", err
