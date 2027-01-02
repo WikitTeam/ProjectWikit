@@ -36,11 +36,12 @@ type Repository interface {
 }
 
 type Callbacks struct {
-	loc     *i18n.Localizer
-	repo    Repository
-	site    string
-	vars    *page.Vars
-	pageCtx *page.Context
+	loc       *i18n.Localizer
+	repo      Repository
+	site      string
+	vars      *page.Vars
+	pageCtx   *page.Context
+	templated map[string]bool
 }
 
 var _ renderer.Callbacks = (*Callbacks)(nil)
@@ -50,6 +51,13 @@ var _ renderer.Callbacks = (*Callbacks)(nil)
 func (c *Callbacks) SetPageVars(vars *page.Vars) { c.vars = vars }
 
 func (c *Callbacks) SetSite(slug string) { c.site = slug }
+
+func (c *Callbacks) SetTemplateIncludes(names []string) {
+	c.templated = make(map[string]bool, len(names))
+	for _, name := range names {
+		c.templated[wikidot.Normalize(name)] = true
+	}
+}
 
 // SetContext hands the modules the page they are rendering into, which is what
 // lets one of them redirect the whole request or set the description.
@@ -152,7 +160,16 @@ func (c *Callbacks) IncludePages(names []string) ([]renderer.FetchedPage, error)
 		}
 		// %%this|x%% in an included page names the including page, so the pass
 		// runs here, on the way in, rather than wherever the include came from.
-		substituted := page.PreRender(*fetched[i].Content, c.vars)
+		content := *fetched[i].Content
+		if i < len(names) && c.templated[names[i]] && c.vars != nil {
+			for _, nested := range page.IncludesOutsideModules(content, module.HasItemBody) {
+				c.templated[wikidot.Normalize(nested)] = true
+			}
+			content = page.OutsideModules(content, module.HasItemBody, func(s string) string {
+				return page.PageVars(s, c.vars, 1, 1)
+			})
+		}
+		substituted := page.PreRender(content, c.vars)
 		fetched[i].Content = &substituted
 	}
 	return fetched, nil

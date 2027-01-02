@@ -301,6 +301,65 @@ func TestIncludePagesWithoutPageVarsKeepsThisVars(t *testing.T) {
 	}
 }
 
+func TestIncludePagesOfATemplatedPageSubstitutesPageVars(t *testing.T) {
+	repo := &fakeRepo{includeBody: "title=%%title%%"}
+	c := newCallbacks(t, repo)
+	c.SetPageVars(page.NewVars(&db.Article{Title: "Host Title"}, nil, nil, nil))
+	c.SetTemplateIncludes([]string{"component:box"})
+
+	got, err := c.IncludePages([]string{"component:box"})
+	if err != nil {
+		t.Fatalf("IncludePages() err = %v, want nil", err)
+	}
+	if want := "title=Host Title"; *got[0].Content != want {
+		t.Errorf("Content = %q, want %q", *got[0].Content, want)
+	}
+}
+
+func TestIncludePagesOfATemplatedPageLeavesModuleBodies(t *testing.T) {
+	repo := &fakeRepo{includeBody: "[[module ListPages]]\n%%title%%\n[[/module]]"}
+	c := newCallbacks(t, repo)
+	c.SetPageVars(page.NewVars(&db.Article{Title: "Host Title"}, nil, nil, nil))
+	c.SetTemplateIncludes([]string{"component:box"})
+
+	got, err := c.IncludePages([]string{"component:box"})
+	if err != nil {
+		t.Fatalf("IncludePages() err = %v, want nil", err)
+	}
+	if want := "[[module ListPages]]\n%%title%%\n[[/module]]"; *got[0].Content != want {
+		t.Errorf("Content = %q, want %q", *got[0].Content, want)
+	}
+}
+
+func TestIncludePagesOfATemplatedPageKeepsPageVarsOfOtherIncludes(t *testing.T) {
+	repo := &fakeRepo{includeBody: "title=%%title%%"}
+	c := newCallbacks(t, repo)
+	c.SetPageVars(page.NewVars(&db.Article{Title: "Host Title"}, nil, nil, nil))
+	c.SetTemplateIncludes([]string{"component:other"})
+
+	got, err := c.IncludePages([]string{"component:box"})
+	if err != nil {
+		t.Fatalf("IncludePages() err = %v, want nil", err)
+	}
+	if want := "title=%%title%%"; *got[0].Content != want {
+		t.Errorf("Content = %q, want %q", *got[0].Content, want)
+	}
+}
+
+func TestIncludePagesOfAPlainPageKeepsPageVars(t *testing.T) {
+	repo := &fakeRepo{includeBody: "title=%%title%%"}
+	c := newCallbacks(t, repo)
+	c.SetPageVars(page.NewVars(&db.Article{Title: "Host Title"}, nil, nil, nil))
+
+	got, err := c.IncludePages([]string{"component:box"})
+	if err != nil {
+		t.Fatalf("IncludePages() err = %v, want nil", err)
+	}
+	if want := "title=%%title%%"; *got[0].Content != want {
+		t.Errorf("Content = %q, want %q", *got[0].Content, want)
+	}
+}
+
 func TestIncludePagesTakesARefNamingThisWikiAsLocal(t *testing.T) {
 	repo := &fakeRepo{}
 	c := newCallbacks(t, repo)

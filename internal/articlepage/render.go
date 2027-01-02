@@ -124,9 +124,13 @@ func (h *Handler) body(req *request, canonical string) (body, error) {
 }
 
 func (h *Handler) articleBody(req *request, canonical string) (body, error) {
-	source, err := h.source(req)
+	source, templated, err := h.source(req)
 	if err != nil {
 		return body{}, err
+	}
+	var templateIncludes []string
+	if templated {
+		templateIncludes = page.IncludesOutsideModules(source, module.HasItemBody)
 	}
 	vars := h.vars(req, req.article)
 	source = page.OutsideModules(source, module.HasItemBody, func(s string) string {
@@ -144,7 +148,9 @@ func (h *Handler) articleBody(req *request, canonical string) (body, error) {
 	}
 
 	pc := h.context(req, req.article)
-	html, err := h.env(req).HTML(source, info, h.callbacks(req, vars, pc), renderer.ModeArticle)
+	cb := h.callbacks(req, vars, pc)
+	cb.SetTemplateIncludes(templateIncludes)
+	html, err := h.env(req).HTML(source, info, cb, renderer.ModeArticle)
 	if err != nil {
 		return body{}, err
 	}
@@ -152,7 +158,9 @@ func (h *Handler) articleBody(req *request, canonical string) (body, error) {
 	req.params = pc.PathParams
 
 	textPC := h.context(req, req.article)
-	text, err := h.env(req).Text(source, info, h.callbacks(req, vars, textPC), renderer.ModeArticle)
+	textCB := h.callbacks(req, vars, textPC)
+	textCB.SetTemplateIncludes(templateIncludes)
+	text, err := h.env(req).Text(source, info, textCB, renderer.ModeArticle)
 	if err != nil {
 		return body{}, err
 	}
@@ -234,31 +242,31 @@ func (h *Handler) context(req *request, source *db.Article) *page.Context {
 
 // A page named _template is its own content, which is what keeps the template
 // from wrapping itself.
-func (h *Handler) source(req *request) (string, error) {
+func (h *Handler) source(req *request) (string, bool, error) {
 	if req.article.Name == templateName {
-		return "%%content%%", nil
+		return "%%content%%", false, nil
 	}
 	found, err := h.deps.DB.ArticleByName(req.ctx, req.site.ID, req.article.Category+":"+templateName)
 	if errors.Is(err, db.ErrNotFound) {
-		return "%%content%%", nil
+		return "%%content%%", false, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	source, err := h.deps.DB.LatestSource(req.ctx, found.ID)
 	if errors.Is(err, db.ErrNotFound) {
-		return "%%content%%", nil
+		return "%%content%%", false, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	layout := page.TemplateLayout(source)
 	if strings.TrimSpace(form.Strip(layout)) == "" {
 		if def, ok, err := form.Parse(source); err == nil && ok && len(def.Fields) > 0 {
-			return def.DefaultLayout(), nil
+			return def.DefaultLayout(), true, nil
 		}
 	}
-	return layout, nil
+	return layout, true, nil
 }
 
 func (h *Handler) missingBody(req *request) (body, error) {

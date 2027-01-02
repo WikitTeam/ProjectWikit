@@ -1,6 +1,9 @@
 package page
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func testResolver(name string) (string, bool) {
 	value, ok := map[string]string{
@@ -80,5 +83,14 @@ func TestInputsLeavesOtherText(t *testing.T) {
 		if got := Inputs(in); got != in {
 			t.Errorf("Inputs(%q) = %q, want it unchanged", in, got)
 		}
+	}
+}
+
+func TestIncludesOutsideModulesSkipsModuleBodies(t *testing.T) {
+	hasBody := func(name string) bool { return name == "ListPages" }
+	source := "[[include component:head]]\n[[module ListPages]]\n[[include component:row]]\n[[/module]]\n[[include :site:foot x=1]]"
+	got := IncludesOutsideModules(source, hasBody)
+	if want := []string{"component:head", ":site:foot"}; !slices.Equal(got, want) {
+		t.Errorf("IncludesOutsideModules() = %v, want %v", got, want)
 	}
 }

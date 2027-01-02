@@ -131,6 +131,19 @@ func OutsideModules(source string, hasBody func(name string) bool, fill func(str
 	}
 }
 
+var includeLine = regexp.MustCompile(`(?im)^\[\[\s*include\s+([^\s\]]+)`)
+
+func IncludesOutsideModules(source string, hasBody func(name string) bool) []string {
+	var names []string
+	OutsideModules(source, hasBody, func(s string) string {
+		for _, m := range includeLine.FindAllStringSubmatch(s, -1) {
+			names = append(names, m[1])
+		}
+		return s
+	})
+	return names
+}
+
 // ThisVars is the pass an included page goes through. %%this|name%% reaches the
 // page that pulled it in, and every other name is left standing for whatever
 // pass claims it later.
