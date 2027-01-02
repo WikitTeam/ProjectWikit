@@ -36,6 +36,12 @@ func init() {
 func (h *Handler) roles(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) error {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, Prefix+roleSlug), "/")
 	if r.Method == http.MethodPost {
+		if r.URL.Query().Get("preview") != "" {
+			if !h.verified(w, r) {
+				return nil
+			}
+			return h.previewRoleEffect(w, r, loc, rest)
+		}
 		return h.saveRole(w, r, loc, rest)
 	}
 	if rest == "" {
@@ -175,7 +181,26 @@ func (h *Handler) roleForm(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		}
 	}
 
+	var elsewhere []roleOverrideGroup
+	if row.ID != 0 {
+		elsewhere, err = h.roleOverrideGroups(ctx, loc, row.ID)
+		if err != nil {
+			return err
+		}
+	}
+
+	var effect categoryEffect
+	if granted.Has(perms.ManagePermissions) {
+		effect, err = h.roleEffect(ctx, loc, db.RoleChoice{ID: row.ID, Slug: row.Slug}, row.Allow, row.Deny)
+		if err != nil {
+			return err
+		}
+	}
+
 	return h.page(w, r, loc, loc.T("admin.roles"), "role_form.html", map[string]any{
+		"Effect":       effect,
+		"PreviewURL":   Prefix + roleSlug + "/" + rest + "?preview=1",
+		"Elsewhere":    elsewhere,
 		"Role":         row,
 		"Grants":       grantGroups(catalog, row.Allow, row.Deny, nil),
 		"Categories":   categories,
@@ -287,15 +312,7 @@ func (h *Handler) saveRole(w http.ResponseWriter, r *http.Request, loc *i18n.Loc
 		if err != nil {
 			return err
 		}
-		next.Allow, next.Deny = nil, nil
-		for _, name := range catalog {
-			switch r.PostFormValue("perm_" + name) {
-			case "allow":
-				next.Allow = append(next.Allow, name)
-			case "deny":
-				next.Deny = append(next.Deny, name)
-			}
-		}
+		next.Allow, next.Deny = rolePermsFromForm(r, catalog)
 	}
 
 	if problem := checkRole(loc, next); problem != "" {
@@ -399,4 +416,98 @@ func builtinIDs(roles []db.RoleRow) map[int64]bool {
 		}
 	}
 	return out
+}
+
+type roleOverrideEffect struct {
+	Effect string
+	Perms  []string
+}
+
+type roleOverrideGroup struct {
+	Kind    string
+	Name    string
+	Href    string
+	Effects []roleOverrideEffect
+}
+
+func (h *Handler) roleOverrideGroups(ctx context.Context, loc *i18n.Localizer, roleID int64) ([]roleOverrideGroup, error) {
+	entries, err := h.deps.DB.RoleOverrideEntries(ctx, siteID(ctx), roleID)
+	if err != nil {
+		return nil, err
+	}
+	var out []roleOverrideGroup
+	for _, e := range entries {
+		if len(out) == 0 || out[len(out)-1].Kind != e.Kind || out[len(out)-1].Name != e.Owner {
+			slug := pageCategorySlug
+			if e.Kind == "section" {
+				slug = sectionSlug
+			}
+			out = append(out, roleOverrideGroup{Kind: e.Kind, Name: e.Owner, Href: Prefix + slug + "/" + strconv.FormatInt(e.OwnerID, 10)})
+		}
+		group := &out[len(out)-1]
+		i := slices.IndexFunc(group.Effects, func(x roleOverrideEffect) bool { return x.Effect == e.Effect })
+		if i < 0 {
+			group.Effects = append(group.Effects, roleOverrideEffect{Effect: e.Effect})
+			i = len(group.Effects) - 1
+		}
+		group.Effects[i].Perms = append(group.Effects[i].Perms, e.Codename)
+	}
+	var order []string
+	for _, g := range perms.Catalog {
+		order = append(order, g.Names...)
+	}
+	for i := range out {
+		slices.SortFunc(out[i].Effects, func(a, b roleOverrideEffect) int { return effectRank(a.Effect) - effectRank(b.Effect) })
+		for j := range out[i].Effects {
+			names := out[i].Effects[j].Perms
+			slices.SortFunc(names, func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
+			for k, name := range names {
+				names[k] = loc.T("admin.perm-" + name)
+			}
+		}
+	}
+	return out, nil
+}
+
+func effectRank(effect string) int {
+	return slices.Index([]string{"allow", "withhold", "deny"}, effect)
+}
+
+func (h *Handler) previewRoleEffect(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer, rest string) error {
+	ctx := r.Context()
+	granted, _, err := h.access(ctx)
+	if err != nil {
+		return err
+	}
+	if !granted.Has(perms.ManagePermissions) {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return nil
+	}
+	self := db.RoleChoice{}
+	if rest != "new" {
+		id, err := strconv.ParseInt(rest, 10, 64)
+		if err != nil {
+			notFound(w)
+			return nil
+		}
+		row, err := h.deps.DB.AdminRole(ctx, siteID(ctx), id)
+		if errors.Is(err, db.ErrNotFound) {
+			notFound(w)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		self = db.RoleChoice{ID: row.ID, Slug: row.Slug}
+	}
+	catalog, err := h.deps.DB.PermissionCatalog(ctx)
+	if err != nil {
+		return err
+	}
+	allow, deny := rolePermsFromForm(r, catalog)
+	effect, err := h.roleEffect(ctx, loc, self, allow, deny)
+	if err != nil {
+		return err
+	}
+	return h.writeEffect(w, loc, effect)
 }

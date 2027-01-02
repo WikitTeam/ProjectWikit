@@ -82,30 +82,24 @@
   </div>
 
   {{if .MayGrant}}
-  <div class="widget-box" data-tabs>
+  <div class="widget-box perm-box" data-tabs data-preview="{{esc .PreviewURL}}">
     <div class="widget-title"><i class="fas fa-key"></i><h5>{{t "admin.permissions"}}</h5></div>
     <div class="widget-content">
-      <p class="hint">{{t "admin.h-permissions"}}</p>
+      <section class="effect" aria-live="polite">
+        <h6>{{t "admin.effect-title"}}</h6>
+        <div data-effect>{{template "category_effect" .Effect}}</div>
+      </section>
+      {{template "perm_legend" dict}}
       <ul class="nav nav-pills perm-tabs">
         {{range $i, $g := .Grants}}<li{{if eq $i 0}} class="active"{{end}}><a href="#perm-{{or .Key "other"}}" data-tab="perm-{{or .Key "other"}}">{{if .Key}}{{t (printf "admin.perm-group-%s" .Key)}}{{else}}{{t "admin.perm-group-other"}}{{end}}</a></li>{{end}}
       </ul>
       <table class="table table-condensed perm-matrix">
-        <thead>
-          <tr>
-            <th>{{t "admin.f-permission"}}</th>
-            <th class="opt">{{t "admin.perm-allow"}}</th>
-            <th class="opt">{{t "admin.perm-inherit"}}</th>
-            <th class="opt">{{t "admin.perm-deny"}}</th>
-          </tr>
-        </thead>
         {{range $i, $g := .Grants}}
         <tbody id="perm-{{or .Key "other"}}" data-tab-panel="perm-{{or .Key "other"}}"{{if $i}} hidden{{end}}>
           {{range .Rows}}
           <tr>
             <td>{{enum "admin.perm-" .Name}}<span class="perm-code">{{esc .Name}}</span></td>
-            <td class="opt"><input type="radio" name="perm_{{esc .Name}}" value="allow"{{if .Allow}} checked{{end}}></td>
-            <td class="opt"><input type="radio" name="perm_{{esc .Name}}" value=""{{if and (not .Allow) (not .Deny)}} checked{{end}}></td>
-            <td class="opt"><input type="radio" name="perm_{{esc .Name}}" value="deny"{{if .Deny}} checked{{end}}></td>
+            <td class="tri-cell">{{template "tri_state" dict "n" (printf "perm_%s" .Name) "allow" .Allow "deny" .Deny "role" true}}</td>
           </tr>
           {{end}}
         </tbody>
@@ -113,6 +107,28 @@
       </table>
     </div>
   </div>
+  {{if .Role.ID}}
+  <div class="widget-box">
+    <div class="widget-title"><i class="fas fa-layer-group"></i><h5>{{t "admin.role-elsewhere"}}</h5></div>
+    <div class="widget-content">
+      {{if .Elsewhere}}
+      <ul class="unstyled elsewhere">
+        {{range .Elsewhere}}
+        <li>
+          <a class="elsewhere-name" href="{{esc .Href}}"><span class="state">{{t (printf "admin.role-elsewhere-%s" .Kind)}}</span>{{esc .Name}}</a>
+          <div class="elsewhere-effects">
+            {{range .Effects}}<span class="elsewhere-effect effect-{{esc .Effect}}"><b>{{t (printf "admin.perm-%s" .Effect)}}</b>{{range $i, $p := .Perms}}{{if $i}}{{t "admin.list-join"}}{{end}}{{esc $p}}{{end}}</span>{{end}}
+          </div>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="table-empty">{{t "admin.role-elsewhere-none"}}</p>
+      {{end}}
+      <p class="hint">{{t "admin.h-role-elsewhere"}}</p>
+    </div>
+  </div>
+  {{end}}
   {{end}}
 
   {{template "save_row" dict "back" .Back "del" (and .Role.ID (not .Builtin)) "access" (and .Role.ID .Access) "reset" (and .Builtin .MayGrant)}}

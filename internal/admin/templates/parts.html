@@ -99,3 +99,27 @@
   </div>
 </div>
 {{end}}
+
+{{define "tri_state"}}
+<div class="tri">
+  {{if .role}}<label class="tri-withhold"><input type="radio" name="{{esc .n}}" value=""{{if and (not .allow) (not .deny)}} checked{{end}}><span>{{t "admin.perm-withhold"}}</span></label>
+  {{else}}<label class="tri-withhold"><input type="radio" name="{{esc .n}}" value="withhold"{{if .withhold}} checked{{end}}><span>{{t "admin.perm-withhold"}}</span></label>
+  <label class="tri-inherit"><input type="radio" name="{{esc .n}}" value=""{{if and (not .allow) (not .deny) (not .withhold)}} checked{{end}}><span>{{t "admin.perm-inherit"}}</span></label>
+  {{end}}<label class="tri-allow"><input type="radio" name="{{esc .n}}" value="allow"{{if .allow}} checked{{end}}><span>{{t "admin.perm-allow"}}</span></label>
+  <label class="tri-deny" title="{{t "admin.h-deny"}}"><input type="radio" name="{{esc .n}}" value="deny"{{if .deny}} checked{{end}}><span>{{t "admin.perm-deny"}}</span></label>
+</div>
+{{end}}
+{{define "perm_legend"}}
+<dl class="perm-legend">
+  {{if .where}}{{$where := t (printf "admin.legend-where-%s" .where)}}
+  <div><dt><span class="chip chip-withhold">{{t "admin.perm-withhold"}}</span></dt><dd>{{t "admin.legend-withhold-scoped" "where" $where}}</dd></div>
+  <div><dt><span class="chip chip-inherit">{{t "admin.perm-inherit"}}</span></dt><dd>{{t "admin.legend-inherit-scoped"}}</dd></div>
+  <div><dt><span class="chip chip-allow">{{t "admin.perm-allow"}}</span></dt><dd>{{t "admin.legend-allow-scoped" "where" $where}}</dd></div>
+  <div><dt><span class="chip chip-deny">{{t "admin.perm-deny"}}</span></dt><dd>{{t "admin.legend-deny-scoped" "where" $where}}</dd></div>
+  {{else}}
+  <div><dt><span class="chip chip-withhold">{{t "admin.perm-withhold"}}</span></dt><dd>{{t "admin.legend-withhold"}}</dd></div>
+  <div><dt><span class="chip chip-allow">{{t "admin.perm-allow"}}</span></dt><dd>{{t "admin.legend-allow"}}</dd></div>
+  <div><dt><span class="chip chip-deny">{{t "admin.perm-deny"}}</span></dt><dd>{{t "admin.legend-deny"}}</dd></div>
+  {{end}}
+</dl>
+{{end}}

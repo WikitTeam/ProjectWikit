@@ -740,6 +740,13 @@ func (h *Handler) options(req *request) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		reason, err := h.editRefusal(req)
+		if err != nil {
+			return "", err
+		}
+		if reason != "" {
+			options.EditForbiddenHint = `<p class="edit-refusal">` + escape.HTML(req.loc.T(reason)) + `</p>` + options.EditForbiddenHint
+		}
 	}
 
 	if req.user != nil {
@@ -807,6 +814,50 @@ func (h *Handler) options(req *request) (string, error) {
 
 // Nearly every reader lacks the right to edit, so the hint is rendered once per
 // wording rather than once per page view.
+func (h *Handler) editRefusal(req *request) (string, error) {
+	need := perms.CreateArticles
+	if req.article != nil {
+		need = perms.EditArticles
+	}
+	if req.perms.Has(need) {
+		return "", nil
+	}
+	if req.user == nil {
+		return "edit-refusal-sign-in", nil
+	}
+	perm := repo.NewPerms(req.ctx, h.deps.DB)
+	subject, err := perm.Subject(req.user, h.now())
+	if err != nil {
+		return "", err
+	}
+	object, _, err := h.permsObject(req, perm)
+	if err != nil {
+		return "", err
+	}
+	decision := perms.Explain(subject, object, need)
+	for _, c := range decision.Step(perms.StepSanctions).Causes {
+		if c.Effect == perms.EffectDeny {
+			return "edit-refusal-sanction", nil
+		}
+	}
+	if decision.Step(perms.StepEmail).Effect == perms.EffectDeny {
+		return "edit-refusal-unverified", nil
+	}
+	if object != nil && object.Locked {
+		return "edit-refusal-locked", nil
+	}
+	if req.article != nil && object != nil && !object.Author {
+		grants, err := h.deps.DB.CategoryAuthorGrants(req.ctx, req.site.ID, req.article.Category)
+		if err != nil {
+			return "", err
+		}
+		if slices.Contains(grants, need) {
+			return "edit-refusal-authors", nil
+		}
+	}
+	return "", nil
+}
+
 func (h *Handler) editForbiddenHint(req *request) (string, error) {
 	source := strings.TrimSpace(req.site.EditForbiddenHint)
 	if source == "" {

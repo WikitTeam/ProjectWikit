@@ -583,3 +583,100 @@ body.admin .system-container { min-height: calc(100vh - 66px); }
 .admin-shell .admin-toc a { color: var(--signal); text-decoration: none; }
 .admin-shell .admin-toc a:hover { color: var(--ledger); text-decoration: underline; text-underline-offset: 3px; }
 .admin-shell .widget-box[id] { scroll-margin-top: 60px; }
+
+.admin-shell .perm-toolbar {
+  display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap;
+  padding: 2px 0 16px; border-bottom: 1px solid var(--rule);
+}
+body.admin .system-content .content .perm-preset { display: flex; align-items: center; gap: 10px; margin: 0; }
+.admin-shell .perm-preset > span { font-size: 13px; font-weight: 600; color: var(--ink); }
+body.admin .system-content .content .perm-preset select { width: auto; min-width: 280px; }
+
+.admin-shell .effect { margin: 20px 0 6px; }
+.admin-shell .effect h6 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.admin-shell .effect-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-shell .effect-table thead th {
+  padding: 0 4px 8px; text-align: center; font-size: 12px; font-weight: 500;
+  color: var(--muted); border-bottom: 1px solid var(--quiet); white-space: nowrap;
+}
+.admin-shell .effect-table tbody th {
+  padding: 8px 14px 8px 0; text-align: left; font-weight: 500; color: var(--ink);
+  border-bottom: 1px solid var(--rule); white-space: nowrap;
+}
+.admin-shell .effect-table td { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--rule); }
+.admin-shell .effect-table td.changed { background: #edf2fc; }
+.admin-shell .effect-table tr.effect-author > * { border-top: 1px dashed var(--quiet); }
+.admin-shell .effect-table tr.effect-author th { color: var(--muted); }
+.admin-shell .effect .mark, .admin-shell .effect-legend .mark {
+  display: inline-block; position: relative; vertical-align: middle;
+  width: 14px; height: 14px; border-radius: 3px; background: var(--ledger);
+}
+.admin-shell .effect td.yes .mark::after, .admin-shell .effect-legend .mark.yes::after {
+  content: ""; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.admin-shell .effect td.no .mark, .admin-shell .effect-legend .mark.no { width: 10px; height: 2px; border-radius: 1px; background: var(--quiet); }
+.admin-shell .effect td.no.changed .mark { background: var(--signal); }
+.admin-shell .effect td.yes.changed .mark, .admin-shell .effect-legend .mark.changed { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--signal); }
+.admin-shell .effect td.by-author .mark, .admin-shell .effect-legend .mark.by-author { background: var(--signal); }
+.admin-shell .effect-legend {
+  display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none;
+  margin: 10px 0 0; padding: 0; font-size: 12px; color: var(--muted);
+}
+.admin-shell .effect-legend li { display: flex; align-items: center; gap: 8px; }
+.admin-shell .effect .sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.admin-shell .perm-matrix td.tri-cell { width: 1%; text-align: right; white-space: nowrap; }
+.admin-shell .tri {
+  display: inline-flex; padding: 2px; border: 1px solid var(--rule); border-radius: 8px; background: var(--well);
+}
+body.admin .system-content .content .tri label { position: relative; margin: 0; font-weight: 400; }
+body.admin .system-content .content .tri input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.admin-shell .tri span {
+  display: block; min-width: 58px; padding: 4px 12px; border-radius: 6px;
+  font-size: 12.5px; text-align: center; color: var(--muted); cursor: pointer; user-select: none;
+}
+.admin-shell .tri label:hover span { color: var(--ink); }
+.admin-shell .tri input:checked + span {
+  background: var(--paper); color: var(--ink); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(29, 43, 58, .16), 0 0 0 1px rgba(29, 43, 58, .06);
+}
+.admin-shell .tri .tri-inherit input:checked + span { color: var(--muted); }
+.admin-shell .tri .tri-withhold input:checked + span { background: #fbeed9; color: #7a4a06; box-shadow: 0 0 0 1px #e9cfa3; }
+.admin-shell .tri .tri-allow input:checked + span { background: var(--ledger); color: #fff; }
+.admin-shell .tri input:focus-visible + span { outline: 2px solid var(--signal); outline-offset: 1px; }
+.admin-shell .tri .tri-deny { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--rule); }
+.admin-shell .tri .tri-deny span { color: var(--quiet); }
+.admin-shell .tri .tri-deny label:hover span, .admin-shell .tri .tri-deny:hover span { color: var(--danger); }
+.admin-shell .tri .tri-deny input:checked + span { background: var(--danger); color: #fff; }
+
+.admin-shell .elsewhere li {
+  display: grid; grid-template-columns: minmax(160px, 240px) 1fr; gap: 4px 20px;
+  align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--rule);
+}
+.admin-shell .elsewhere li:first-child { border-top: 1px solid var(--rule); }
+.admin-shell .elsewhere-name { display: flex; align-items: baseline; gap: 8px; font-weight: 500; color: var(--signal); text-decoration: none; }
+.admin-shell .elsewhere-name:hover { color: var(--ledger); text-decoration: underline; text-underline-offset: 3px; }
+.admin-shell .elsewhere-effects { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.admin-shell .elsewhere-effect b { margin-right: 10px; font-weight: 600; color: var(--ink); }
+.admin-shell .elsewhere-effect.effect-deny b { color: var(--danger); }
+
+@media (max-width: 900px) {
+  .admin-shell .elsewhere li { grid-template-columns: 1fr; }
+}
+
+.admin-shell .perm-legend { display: grid; gap: 6px; margin: 4px 0 10px; }
+.admin-shell .perm-legend div { display: flex; align-items: baseline; gap: 12px; }
+body.admin .system-content .content .perm-legend dt { flex: none; width: 72px; margin: 0; font-weight: 400; }
+body.admin .system-content .content .perm-legend dd { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.admin-shell .perm-legend .chip {
+  display: block; padding: 3px 0; border-radius: 6px; font-size: 12.5px; text-align: center;
+  background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--rule);
+}
+.admin-shell .perm-legend .chip-inherit { color: var(--muted); }
+.admin-shell .perm-legend .chip-withhold { background: #fbeed9; color: #7a4a06; box-shadow: 0 0 0 1px #e9cfa3; }
+.admin-shell .perm-legend .chip-allow { background: var(--ledger); color: #fff; box-shadow: none; }
+.admin-shell .perm-legend .chip-deny { background: var(--danger); color: #fff; box-shadow: none; }
+.admin-shell [data-effect].is-stale { opacity: .4; }

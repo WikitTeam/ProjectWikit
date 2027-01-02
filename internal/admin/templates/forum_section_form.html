@@ -14,9 +14,10 @@
   </div>
 
   {{if .MayGrant}}
-  <div class="widget-box" data-tabs>
+  <div class="widget-box perm-box" data-tabs>
     <div class="widget-title"><i class="fas fa-key"></i><h5>{{t "admin.permissions"}}</h5></div>
     <div class="widget-content">
+      {{template "perm_legend" dict "where" "section"}}
       <p class="hint">{{t "admin.h-section-permissions"}}</p>
       <ul class="nav nav-pills role-tabs">
         {{range $i, $c := .Cells}}<li{{if eq $i 0}} class="active"{{end}}><a href="#role-{{.Role.ID}}" data-tab="role-{{.Role.ID}}"{{if .Present}} class="overridden"{{end}}>{{esc .Role.Label}}</a></li>{{end}}
@@ -31,24 +32,12 @@
           </div>
         </div>
         <table id="matrix-{{$rid}}" class="table table-condensed perm-matrix"{{if not .Present}} hidden{{end}}>
-          <thead>
-            <tr>
-              <th>{{t "admin.f-permission"}}</th>
-              <th class="opt">{{t "admin.perm-allow"}}</th>
-              <th class="opt">{{t "admin.perm-inherit"}}</th>
-              <th class="opt">{{t "admin.perm-withhold"}}</th>
-              <th class="opt">{{t "admin.perm-deny"}}</th>
-            </tr>
-          </thead>
           <tbody>
             {{range .Grants}}
             {{range .Rows}}
             <tr>
               <td>{{enum "admin.perm-" .Name}}<span class="perm-code">{{esc .Name}}</span></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="allow"{{if .Allow}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value=""{{if and (not .Allow) (not .Deny) (not .Withhold)}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="withhold"{{if .Withhold}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="deny"{{if .Deny}} checked{{end}}></td>
+              <td class="tri-cell">{{template "tri_state" dict "n" (printf "perm_%d_%s" $rid .Name) "allow" .Allow "deny" .Deny "withhold" .Withhold}}</td>
             </tr>
             {{end}}
             {{end}}

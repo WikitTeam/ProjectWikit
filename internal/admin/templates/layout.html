@@ -210,6 +210,56 @@
   });
 })();
 (function () {
+  document.querySelectorAll('.perm-box').forEach(function (box) {
+    var picker = box.querySelector('[data-preset]');
+    var target = box.querySelector('[data-effect]');
+    var form = box.closest('form');
+    var timer = null;
+    var seq = 0;
+    function refresh() {
+      if (!target || !box.dataset.preview) { return; }
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var mine = ++seq;
+        fetch(box.dataset.preview, { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.text() : null; }, function () { return null; })
+          .then(function (html) {
+            if (mine !== seq) { return; }
+            target.classList.toggle('is-stale', html === null);
+            if (html !== null) { target.innerHTML = html; }
+          });
+      }, 180);
+    }
+    box.addEventListener('change', function (e) {
+      if (e.target === picker) { return; }
+      if (picker && e.isTrusted) { picker.value = ''; }
+      refresh();
+    });
+    if (!picker) { return; }
+    picker.addEventListener('change', function () {
+      var option = picker.selectedOptions[0];
+      if (!option || !option.dataset.values) { return; }
+      var preset = JSON.parse(option.dataset.values);
+      Object.keys(preset.roles).forEach(function (id) {
+        var values = preset.roles[id];
+        var prefix = 'perm_' + id + '_';
+        box.querySelectorAll('input[type="radio"][name^="' + prefix + '"]').forEach(function (input) {
+          input.checked = input.value === (values[input.name.slice(prefix.length)] || '');
+        });
+        var override = box.querySelector('input[name="override_' + id + '"]');
+        if (override) {
+          override.checked = Object.keys(values).some(function (k) { return values[k]; });
+          override.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      box.querySelectorAll('input[type="checkbox"][name^="author_"]').forEach(function (input) {
+        input.checked = preset.author.indexOf(input.name.slice('author_'.length)) >= 0;
+      });
+      refresh();
+    });
+  });
+})();
+(function () {
   document.querySelectorAll('.admin-shell table.table').forEach(function (table) {
     if (table.parentElement.classList.contains('table-scroll')) { return; }
     var wrap = document.createElement('div');

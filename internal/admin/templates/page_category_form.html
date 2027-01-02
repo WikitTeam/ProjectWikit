@@ -40,9 +40,25 @@
   </div>
 
   {{if .MayGrant}}
-  <div class="widget-box" data-tabs>
+  <div class="widget-box perm-box" data-tabs data-perm-form data-preview="{{esc .PreviewURL}}">
     <div class="widget-title"><i class="fas fa-key"></i><h5>{{t "admin.permissions"}}</h5></div>
     <div class="widget-content">
+      <div class="perm-toolbar">
+        <label class="perm-preset">
+          <span>{{t "admin.preset"}}</span>
+          <select data-preset>
+            <option value="">{{t "admin.preset-choose"}}</option>
+            {{range .Presets}}<option value="{{esc .Key}}" data-values="{{esc .Values}}">{{esc .Label}}</option>{{end}}
+          </select>
+        </label>
+      </div>
+
+      <section class="effect" aria-live="polite">
+        <h6>{{t "admin.effect-title"}}</h6>
+        <div data-effect>{{template "category_effect" .Effect}}</div>
+      </section>
+
+      {{template "perm_legend" dict "where" "category"}}
       <p class="hint">{{t "admin.h-category-permissions"}}</p>
       <ul class="nav nav-pills role-tabs">
         {{range $i, $c := .Cells}}<li{{if eq $i 0}} class="active"{{end}}><a href="#role-{{.Role.ID}}" data-tab="role-{{.Role.ID}}"{{if .Present}} class="overridden"{{end}}>{{esc .Role.Label}}</a></li>{{end}}
@@ -66,29 +82,17 @@
         <div class="control-group">
           <span class="control-label">{{t "admin.f-override"}}</span>
           <div class="controls">
-            <label class="checkbox"><input type="checkbox" name="override_{{$rid}}" value="1" data-reveals="matrix-{{$rid}}" data-mark="role-{{$rid}}"{{if .Present}} checked{{end}}> {{t "admin.l-override"}}</label>
+            <label class="checkbox"><input type="checkbox" name="override_{{$rid}}" value="1" data-role="{{$rid}}" data-reveals="matrix-{{$rid}}" data-mark="role-{{$rid}}"{{if .Present}} checked{{end}}> {{t "admin.l-override"}}</label>
           </div>
         </div>
         <table id="matrix-{{$rid}}" class="table table-condensed perm-matrix"{{if not .Present}} hidden{{end}}>
-          <thead>
-            <tr>
-              <th>{{t "admin.f-permission"}}</th>
-              <th class="opt">{{t "admin.perm-allow"}}</th>
-              <th class="opt">{{t "admin.perm-inherit"}}</th>
-              <th class="opt">{{t "admin.perm-withhold"}}</th>
-              <th class="opt">{{t "admin.perm-deny"}}</th>
-            </tr>
-          </thead>
           <tbody>
             {{range .Grants}}
-            <tr class="perm-group"><td colspan="5">{{if .Key}}{{t (printf "admin.perm-group-%s" .Key)}}{{else}}{{t "admin.perm-group-other"}}{{end}}</td></tr>
+            <tr class="perm-group"><td colspan="2">{{if .Key}}{{t (printf "admin.perm-group-%s" .Key)}}{{else}}{{t "admin.perm-group-other"}}{{end}}</td></tr>
             {{range .Rows}}
             <tr>
               <td>{{enum "admin.perm-" .Name}}<span class="perm-code">{{esc .Name}}</span></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="allow"{{if .Allow}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value=""{{if and (not .Allow) (not .Deny) (not .Withhold)}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="withhold"{{if .Withhold}} checked{{end}}></td>
-              <td class="opt"><input type="radio" name="perm_{{$rid}}_{{esc .Name}}" value="deny"{{if .Deny}} checked{{end}}></td>
+              <td class="tri-cell">{{template "tri_state" dict "n" (printf "perm_%d_%s" $rid .Name) "allow" .Allow "deny" .Deny "withhold" .Withhold}}</td>
             </tr>
             {{end}}
             {{end}}
@@ -112,4 +116,26 @@
 
   {{template "save_row" dict "back" .Back "del" .Category.ID}}
 </form>
+{{end}}
+
+{{define "category_effect"}}
+<table class="effect-table">
+  <thead>
+    <tr><th scope="col"></th>{{range .Columns}}<th scope="col" title="{{esc .Full}}">{{esc .Short}}</th>{{end}}</tr>
+  </thead>
+  <tbody>
+    {{range .Rows}}
+    <tr class="effect-{{.Kind}}">
+      <th scope="row">{{esc .Label}}</th>
+      {{range .Cells}}<td class="{{if .Allowed}}yes{{else}}no{{end}}{{if .Changed}} changed{{end}}{{if .ByAuthor}} by-author{{end}}"><span class="mark"></span><span class="sr">{{if .Allowed}}{{t "admin.effect-yes"}}{{else}}{{t "admin.effect-no"}}{{end}}{{if .Changed}} {{esc $.ChangedText}}{{end}}{{if .ByAuthor}} {{t "admin.effect-by-author"}}{{end}}</span></td>{{end}}
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+<ul class="effect-legend">
+  <li><span class="mark yes"></span>{{t "admin.effect-yes"}}</li>
+  <li><span class="mark no"></span>{{t "admin.effect-no"}}</li>
+  <li><span class="mark yes changed"></span>{{esc .ChangedText}}</li>
+  {{if .ShowAuthor}}<li><span class="mark yes by-author"></span>{{t "admin.effect-by-author"}}</li>{{end}}
+</ul>
 {{end}}

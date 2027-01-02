@@ -24,6 +24,12 @@ func init() {
 func (h *Handler) pageCategories(w http.ResponseWriter, r *http.Request, loc *i18n.Localizer) error {
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, Prefix+pageCategorySlug), "/")
 	if r.Method == http.MethodPost {
+		if r.URL.Query().Get("preview") != "" {
+			if !h.verified(w, r) {
+				return nil
+			}
+			return h.previewCategoryEffect(w, r, loc)
+		}
 		return h.savePageCategory(w, r, loc, rest)
 	}
 	if rest == "" {
@@ -139,6 +145,13 @@ func (h *Handler) pageCategoryForm(w http.ResponseWriter, r *http.Request, loc *
 	for _, name := range perms.AuthorGrantable {
 		authorRows = append(authorRows, authorRow{Name: name, Granted: slices.Contains(authorGrants, name)})
 	}
+	var effect categoryEffect
+	if granted.Has(perms.ManagePermissions) {
+		effect, err = h.categoryEffect(ctx, loc, roleList, row.Overrides, authorGrants)
+		if err != nil {
+			return err
+		}
+	}
 	cells := make([]cell, 0, len(roleList))
 	for _, one := range roleList {
 		override := byRole[one.ID]
@@ -155,6 +168,9 @@ func (h *Handler) pageCategoryForm(w http.ResponseWriter, r *http.Request, loc *
 		"Category":     row,
 		"Cells":        cells,
 		"AuthorRows":   authorRows,
+		"Effect":       effect,
+		"Presets":      categoryPresets(loc, roleList),
+		"PreviewURL":   Prefix + pageCategorySlug + "/" + rest + "?preview=1",
 		"RequiredTags": requiredTags,
 		"RatingModes":  settingChoices(loc, "admin.rating-", categoryRatingModes, siteSetting(fallback.RatingMode, "updown")),
 		"TagModes":     settingChoices(loc, "admin.tagmode-", categoryTagModes, siteSetting(fallback.CreateTags, db.CreateTagsDisabled)),
@@ -261,7 +277,7 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		return err
 	}
 	catalog = pageScoped(catalog)
-	var overrides []db.CategoryOverride
+	overrides := overridesFromForm(r, roleList, catalog)
 	var hidden []int64
 	exempt = nil
 	for _, one := range roleList {
@@ -271,26 +287,6 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		if r.PostFormValue("tag_exempt_"+strconv.FormatInt(one.ID, 10)) != "" {
 			exempt = append(exempt, one.ID)
 		}
-		if r.PostFormValue("override_"+strconv.FormatInt(one.ID, 10)) == "" {
-			continue
-		}
-		next := db.CategoryOverride{RoleID: one.ID}
-		for _, name := range catalog {
-			switch r.PostFormValue("perm_" + strconv.FormatInt(one.ID, 10) + "_" + name) {
-			case "allow":
-				next.Allow = append(next.Allow, name)
-			case "deny":
-				next.Deny = append(next.Deny, name)
-			case "withhold":
-				next.Withhold = append(next.Withhold, name)
-			}
-		}
-		// Ticking the box only opens the table, so a role left on inherit
-		// throughout has nothing to store.
-		if len(next.Allow)+len(next.Deny)+len(next.Withhold) == 0 {
-			continue
-		}
-		overrides = append(overrides, next)
 	}
 	if err := h.deps.DB.SaveCategoryOverrides(ctx, row.ID, overrides); err != nil {
 		return err
@@ -298,13 +294,7 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 	if err := h.deps.DB.SaveToolbarHiddenRoles(ctx, row.ID, hidden); err != nil {
 		return err
 	}
-	var authorGrants []string
-	for _, name := range perms.AuthorGrantable {
-		if r.PostFormValue("author_"+name) != "" {
-			authorGrants = append(authorGrants, name)
-		}
-	}
-	if err := h.deps.DB.SaveAuthorGrants(ctx, row.ID, authorGrants); err != nil {
+	if err := h.deps.DB.SaveAuthorGrants(ctx, row.ID, authorGrantsFromForm(r)); err != nil {
 		return err
 	}
 	if err := h.deps.DB.SaveTagRule(ctx, row.ID, r.PostFormValue("required_tags"), exempt); err != nil {

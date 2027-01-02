@@ -491,10 +491,15 @@ func (x *explainer) value(v perms.Value) string {
 		return x.loc.T("admin.perm-allow")
 	case perms.Deny:
 		return x.loc.T("admin.perm-deny")
-	case perms.Withhold:
-		return x.loc.T("admin.perm-withhold")
 	}
-	return x.loc.T("admin.perm-inherit")
+	return x.loc.T("admin.perm-withhold")
+}
+
+func (x *explainer) overrideValue(v perms.Value) string {
+	if v == perms.Unset {
+		return x.loc.T("admin.perm-inherit")
+	}
+	return x.value(v)
 }
 
 // Only the causes that pushed the step's way are kept, so a thread whose
@@ -558,7 +563,7 @@ func (x *explainer) verdict(d perms.Decision, full bool) verdictView {
 			for _, rv := range d.Roles {
 				line := roleLine{Name: x.roleName(rv.RoleID), Href: x.roleHref(rv.RoleID), Base: x.value(rv.Base), Override: "—", Result: x.value(rv.Result), Tone: toneOf(rv.Result)}
 				if rv.HasOverride {
-					line.Override = x.value(rv.Override)
+					line.Override = x.overrideValue(rv.Override)
 				}
 				view.Roles = append(view.Roles, line)
 			}

@@ -64,7 +64,7 @@ func (h *Handler) accessRole(r *http.Request, x *explainer, data map[string]any)
 			rv := perms.Explain(subject, object, name).Roles[0]
 			row := roleRow{Name: name, Label: x.loc.T("admin.perm-" + name), Base: x.value(rv.Base), Override: "—", Result: x.value(rv.Result), Tone: toneOf(rv.Result)}
 			if rv.HasOverride {
-				row.Override = x.value(rv.Override)
+				row.Override = x.overrideValue(rv.Override)
 			}
 			group.Rows = append(group.Rows, row)
 		}
