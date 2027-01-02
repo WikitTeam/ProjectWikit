@@ -124,6 +124,21 @@ func (h *Handler) pageCategoryForm(w http.ResponseWriter, r *http.Request, loc *
 			requiredTags = stored
 		}
 	}
+	var authorGrants []string
+	if row.ID != 0 {
+		authorGrants, err = h.deps.DB.AuthorGrantsByID(ctx, row.ID)
+		if err != nil {
+			return err
+		}
+	}
+	type authorRow struct {
+		Name    string
+		Granted bool
+	}
+	authorRows := make([]authorRow, 0, len(perms.AuthorGrantable))
+	for _, name := range perms.AuthorGrantable {
+		authorRows = append(authorRows, authorRow{Name: name, Granted: slices.Contains(authorGrants, name)})
+	}
 	cells := make([]cell, 0, len(roleList))
 	for _, one := range roleList {
 		override := byRole[one.ID]
@@ -139,6 +154,7 @@ func (h *Handler) pageCategoryForm(w http.ResponseWriter, r *http.Request, loc *
 	return h.page(w, r, loc, loc.T("admin.page-categories"), "page_category_form.html", map[string]any{
 		"Category":     row,
 		"Cells":        cells,
+		"AuthorRows":   authorRows,
 		"RequiredTags": requiredTags,
 		"RatingModes":  settingChoices(loc, "admin.rating-", categoryRatingModes, siteSetting(fallback.RatingMode, "updown")),
 		"TagModes":     settingChoices(loc, "admin.tagmode-", categoryTagModes, siteSetting(fallback.CreateTags, db.CreateTagsDisabled)),
@@ -280,6 +296,15 @@ func (h *Handler) savePageCategory(w http.ResponseWriter, r *http.Request, loc *
 		return err
 	}
 	if err := h.deps.DB.SaveToolbarHiddenRoles(ctx, row.ID, hidden); err != nil {
+		return err
+	}
+	var authorGrants []string
+	for _, name := range perms.AuthorGrantable {
+		if r.PostFormValue("author_"+name) != "" {
+			authorGrants = append(authorGrants, name)
+		}
+	}
+	if err := h.deps.DB.SaveAuthorGrants(ctx, row.ID, authorGrants); err != nil {
 		return err
 	}
 	if err := h.deps.DB.SaveTagRule(ctx, row.ID, r.PostFormValue("required_tags"), exempt); err != nil {

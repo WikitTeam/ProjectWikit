@@ -103,6 +103,8 @@ func sanctioned(kind Sanction) []string {
 	return nil
 }
 
+var AuthorGrantable = []string{EditArticles, TagArticles, MoveArticles, ManageArticleFiles, DeleteArticles}
+
 // lockable is what a locked page takes away from anyone who cannot unlock it.
 var lockable = []string{EditArticles, ManageArticleAuthors, ManageArticleFiles, TagArticles, MoveArticles, DeleteArticles}
 
@@ -182,8 +184,9 @@ type Object struct {
 	Overrides []Override
 	Kind      Kind
 
-	Locked bool
-	Author bool
+	Locked       bool
+	Author       bool
+	AuthorGrants []string
 
 	Thread *Object
 }
@@ -202,6 +205,11 @@ func Resolve(s Subject, o *Object) Set {
 	// Only a name some role allows, or one authorship hands out, can come out
 	// allowed, so nothing else needs deciding.
 	candidates := map[string]bool{ManageArticleAuthors: true, EditForumThreads: true, EditForumPosts: true}
+	if o != nil && o.Author {
+		for _, name := range o.AuthorGrants {
+			candidates[name] = true
+		}
+	}
 	for _, role := range e.roles {
 		for name, v := range role.base {
 			if v == Allow {

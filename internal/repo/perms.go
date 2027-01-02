@@ -175,6 +175,12 @@ func (p *Perms) Article(a *db.Article, u *db.User) (*perms.Object, error) {
 		}
 		object.Author = author
 	}
+	if object.Author {
+		object.AuthorGrants, err = p.db.CategoryAuthorGrants(p.ctx, p.siteID(), a.Category)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return object, nil
 }
 

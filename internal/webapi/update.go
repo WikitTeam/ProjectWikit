@@ -221,13 +221,19 @@ func (e *editor) rename() (*refusal, error) {
 		return nil, nil
 	}
 
-	category, _ := wikidot.Split(wanted)
-	target, err := e.perm.Category(category)
-	if err != nil {
-		return nil, err
-	}
-	if !e.may(perms.MoveArticles) || !perms.Resolve(e.subject, target).Has(perms.MoveArticles) {
+	if !e.may(perms.MoveArticles) {
 		return ptr(refuse("api-forbidden", http.StatusForbidden)), nil
+	}
+	// A category only knows its roles, so asking it again would take back what
+	// authorship gave on this page.
+	if category, _ := wikidot.Split(wanted); category != e.article.Category {
+		target, err := e.perm.Category(category)
+		if err != nil {
+			return nil, err
+		}
+		if !perms.Resolve(e.subject, target).Has(perms.MoveArticles) {
+			return ptr(refuse("api-forbidden", http.StatusForbidden)), nil
+		}
 	}
 
 	forced, _ := e.body.flag("forcePageId")

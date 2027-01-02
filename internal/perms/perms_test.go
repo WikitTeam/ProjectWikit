@@ -472,3 +472,39 @@ func TestValidSanction(t *testing.T) {
 		t.Errorf("ValidSanction(%q) = true, want false", "nonsense")
 	}
 }
+
+func TestResolveAuthorGrants(t *testing.T) {
+	member := Subject{Active: true, Roles: []Role{{ID: 1, Permissions: []string{ViewArticles}}}}
+	grants := []string{EditArticles, DeleteArticles, LockArticles}
+	cases := []struct {
+		name   string
+		object Object
+		perm   string
+		want   bool
+	}{
+		{"author edits", Object{Author: true, AuthorGrants: grants}, EditArticles, true},
+		{"author deletes", Object{Author: true, AuthorGrants: grants}, DeleteArticles, true},
+		{"author not granted tags", Object{Author: true, AuthorGrants: grants}, TagArticles, false},
+		{"author never gets lock", Object{Author: true, AuthorGrants: grants}, LockArticles, false},
+		{"other user", Object{AuthorGrants: grants}, EditArticles, false},
+		{"locked page", Object{Author: true, Locked: true, AuthorGrants: grants}, EditArticles, false},
+		{"no grants", Object{Author: true}, EditArticles, false},
+	}
+	for _, c := range cases {
+		o := c.object
+		if got := Resolve(member, &o).Has(c.perm); got != c.want {
+			t.Errorf("Resolve(%s).Has(%s) = %v, want %v", c.name, c.perm, got, c.want)
+		}
+		if got := Explain(member, &o, c.perm).Allowed; got != c.want {
+			t.Errorf("Explain(%s, %s).Allowed = %v, want %v", c.name, c.perm, got, c.want)
+		}
+	}
+}
+
+func TestResolveAuthorGrantsStillSanctioned(t *testing.T) {
+	member := Subject{Active: true, Roles: []Role{{ID: 1}}, Sanctions: []Sanction{SanctionEdit}}
+	o := Object{Author: true, AuthorGrants: []string{EditArticles}}
+	if Resolve(member, &o).Has(EditArticles) {
+		t.Errorf("Resolve(edit-sanctioned author).Has(%s) = true, want false", EditArticles)
+	}
+}

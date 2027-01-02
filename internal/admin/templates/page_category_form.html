@@ -46,6 +46,7 @@
       <p class="hint">{{t "admin.h-category-permissions"}}</p>
       <ul class="nav nav-pills role-tabs">
         {{range $i, $c := .Cells}}<li{{if eq $i 0}} class="active"{{end}}><a href="#role-{{.Role.ID}}" data-tab="role-{{.Role.ID}}"{{if .Present}} class="overridden"{{end}}>{{esc .Role.Label}}</a></li>{{end}}
+        <li><a href="#role-author" data-tab="role-author">{{t "admin.author-grants"}}</a></li>
       </ul>
       {{range $i, $c := .Cells}}
       {{$rid := .Role.ID}}
@@ -95,6 +96,16 @@
         </table>
       </div>
       {{end}}
+      <div id="role-author" data-tab-panel="role-author" hidden>
+        <p class="hint">{{t "admin.h-author-grants"}}</p>
+        <div class="control-group">
+          <span class="control-label">{{t "admin.f-permission"}}</span>
+          <div class="controls">
+            {{range .AuthorRows}}<label class="checkbox"><input type="checkbox" name="author_{{esc .Name}}" value="1"{{if .Granted}} checked{{end}}> {{enum "admin.perm-" .Name}}</label>
+            {{end}}
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   {{end}}

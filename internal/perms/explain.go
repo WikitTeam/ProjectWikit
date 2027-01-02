@@ -370,7 +370,7 @@ func (e *evaluator) object(o *Object, name string, v bool, d *Decision) bool {
 		}
 		return v
 	}
-	if o.Author && name == ManageArticleAuthors {
+	if o.Author && (name == ManageArticleAuthors || authorGranted(o, name)) {
 		d.add(StepObject, Cause{Reason: ReasonPageAuthor, Effect: EffectAllow})
 		return true
 	}
@@ -395,4 +395,8 @@ func (e *evaluator) thread(t *Object, name string, v bool, d *Decision) bool {
 		v = false
 	}
 	return v
+}
+
+func authorGranted(o *Object, name string) bool {
+	return slices.Contains(AuthorGrantable, name) && slices.Contains(o.AuthorGrants, name)
 }
