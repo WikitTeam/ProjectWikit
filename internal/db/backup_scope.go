@@ -78,6 +78,8 @@ const peopleQuery = scopeCTE + `,
        UNION SELECT user_id FROM pwikit_vote_event WHERE article_id IN (SELECT id FROM art)
        UNION SELECT user_id FROM pwikit_membership_quiz_attempt WHERE site_id = (SELECT id FROM s)
        UNION SELECT user_id FROM pwikit_poll_vote WHERE poll_id IN (SELECT id FROM pwikit_poll WHERE site_id = (SELECT id FROM s))
+       UNION SELECT author_id FROM pwikit_chat_message
+             WHERE chatroom_id IN (SELECT id FROM pwikit_chatroom WHERE site_id = (SELECT id FROM s))
      )
 SELECT id FROM who WHERE id IS NOT NULL`
 
@@ -85,6 +87,11 @@ SELECT id FROM who WHERE id IS NOT NULL`
 var swaps = map[string]map[string]string{
 	"web_externallink": {
 		"to_site_id": `CASE WHEN t.to_site_id = (SELECT id FROM s) THEN t.to_site_id END`,
+	},
+	// Mentions are account ids inside an array, which the import cannot number
+	// again, so they would land on whoever holds those ids there.
+	"pwikit_chat_message": {
+		"mentions": `'{}'::bigint[]`,
 	},
 }
 
@@ -105,6 +112,7 @@ var rules = map[string]rule{
 	"web_category":                      {owned, `site_id = (SELECT id FROM s)`, ""},
 	"web_category_permissions_override": {owned, `category_id IN (SELECT id FROM cat)`, ""},
 	"pwikit_category_toolbar_hidden":    {owned, `category_id IN (SELECT id FROM cat)`, ""},
+	"pwikit_category_author_grant":      {owned, `category_id IN (SELECT id FROM cat)`, ""},
 	"web_tag":                           {owned, `site_id = (SELECT id FROM s)`, ""},
 	"web_tagscategory":                  {owned, `site_id = (SELECT id FROM s)`, ""},
 	"web_theme":                         {owned, `site_id = (SELECT id FROM s)`, ""},
@@ -148,6 +156,11 @@ var rules = map[string]rule{
 	"pwikit_site_upload_limit":       {owned, `site_id = (SELECT id FROM s)`, ""},
 	"pwikit_poll":                    {owned, `site_id = (SELECT id FROM s)`, ""},
 	"pwikit_poll_vote":               {owned, `poll_id IN (SELECT id FROM pwikit_poll WHERE site_id = (SELECT id FROM s))`, ""},
+	"pwikit_page_field":              {owned, `site_id = (SELECT id FROM s)`, ""},
+	"pwikit_page_field_value":        {owned, `article_id IN (SELECT id FROM art)`, ""},
+	"pwikit_chatroom":                {owned, `site_id = (SELECT id FROM s)`, ""},
+	"pwikit_chatroom_role":           {owned, `chatroom_id IN (SELECT id FROM pwikit_chatroom WHERE site_id = (SELECT id FROM s))`, ""},
+	"pwikit_chat_message":            {owned, `chatroom_id IN (SELECT id FROM pwikit_chatroom WHERE site_id = (SELECT id FROM s))`, ""},
 
 	// A subscription can hang off an article or off a forum thread, and the
 	// thread need not belong to an article.
@@ -193,6 +206,9 @@ var rules = map[string]rule{
 	"pwikit_profile_pin":                        {left, "", "a profile follows the person across every site"},
 	"pwikit_favourite_folder":                   {left, "", "favourite folders follow the person across every site"},
 	"pwikit_favourite_place":                    {left, "", "favourite folders follow the person across every site"},
+	"pwikit_account_deletion":                   {left, "", "a deletion request belongs to the account, which every site shares"},
+	"pwikit_username_lock":                      {left, "", "a locked name is reserved across the whole instance"},
+	"pwikit_post_like_notice":                   {left, "", "it only remembers which likes were already announced"},
 }
 
 // An empty return means the table does not travel.
