@@ -85,7 +85,7 @@ func (h *Handler) reportForm(w http.ResponseWriter, r *http.Request, loc *i18n.L
 	return h.page(w, r, loc, loc.T("admin.reports"), "report_form.html", map[string]any{
 		"Report":       row,
 		"Messages":     reportedMessages(row.Messages, site.Zone(r.Context())),
-		"Statuses":     reportStatuses,
+		"Statuses":     settableStatuses(reportStatuses, row.Status),
 		"Conversation": conversation,
 		"CSRF":         csrf.Issue(w, r),
 		"Error":        problem,
@@ -171,7 +171,7 @@ func (h *Handler) saveReport(w http.ResponseWriter, r *http.Request, loc *i18n.L
 	}
 
 	status := r.PostFormValue("status")
-	if !contains(reportStatuses, status) {
+	if !contains(settableStatuses(reportStatuses, stored.Status), status) {
 		return h.reportForm(w, r, loc, rest, loc.T("admin.report-bad-status"))
 	}
 	mine := auth.FromContext(ctx)

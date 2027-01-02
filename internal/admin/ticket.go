@@ -23,6 +23,16 @@ const (
 
 var ticketStatuses = []string{db.TicketPending, db.TicketApproved, db.TicketRejected, db.TicketClosed, db.OwnWithdrawn}
 
+func settableStatuses(all []string, current string) []string {
+	out := make([]string, 0, len(all))
+	for _, one := range all {
+		if one != db.OwnWithdrawn || one == current {
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
 func init() {
 	register(screen{slug: ticketSlug, label: "admin.tickets", need: perms.ViewUserTickets, serve: (*Handler).tickets})
 	register(screen{slug: membershipSlug, label: "admin.membership", need: perms.ReviewMembershipApplications, serve: (*Handler).membership})
@@ -59,7 +69,7 @@ func (h *Handler) ticketScreen(w http.ResponseWriter, r *http.Request, loc *i18n
 			return err
 		}
 		status := r.PostFormValue("status")
-		if !contains(ticketStatuses, status) {
+		if !contains(settableStatuses(ticketStatuses, stored.Status), status) {
 			return h.ticketForm(w, r, loc, slug, kind, title, grants, rest, loc.T("admin.report-bad-status"))
 		}
 		var role *int64
@@ -152,7 +162,7 @@ func (h *Handler) ticketForm(w http.ResponseWriter, r *http.Request, loc *i18n.L
 	}
 	return h.page(w, r, loc, loc.T(title), "ticket_form.html", map[string]any{
 		"Ticket":   row,
-		"Statuses": ticketStatuses,
+		"Statuses": settableStatuses(ticketStatuses, row.Status),
 		"Roles":    roleList,
 		"MayGrant": mayGrant,
 		"CSRF":     csrf.Issue(w, r),
