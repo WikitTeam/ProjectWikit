@@ -70,7 +70,9 @@ func TestLookupHosts(t *testing.T) {
 		want       []string
 	}{
 		{"host without a port tries host:port first", "example.org", "8000", []string{"example.org:8000", "example.org"}},
-		{"host with a port tries only the portless lookup", "example.org:8000", "8000", []string{"example.org"}},
+		{"host with a port tries it before the portless lookup", "example.org:8000", "8000", []string{"example.org:8000", "example.org"}},
+		{"host with another port tries it before the portless lookup", "example.org:9000", "8000", []string{"example.org:9000", "example.org"}},
+		{"ipv6 host with a port", "[::1]:8000", "", []string{"[::1]:8000", "::1"}},
 		{"no port information", "example.org", "", []string{"example.org"}},
 	}
 	for _, tt := range tests {
@@ -130,6 +132,17 @@ func TestDecideKeepsQueryAndEscaping(t *testing.T) {
 	want := "//media.example/local--files/a%20b.png?size=200"
 	if got.Location != want {
 		t.Errorf("Decide().Location = %q, want %q", got.Location, want)
+	}
+}
+
+func TestDecideMatchesMediaDomainWithPort(t *testing.T) {
+	s := Site{Domain: "wiki.example:8000", MediaDomain: "media.example:8000"}
+	got := Decide(s, "media.example:8000", mustURL(t, "/local--files/a.png"))
+	if got.Action != Serve {
+		t.Errorf("Decide().Action = %v, want Serve", got.Action)
+	}
+	if got.Headers["Access-Control-Allow-Origin"] != "*" {
+		t.Errorf("Decide().Headers = %v, want cross-origin headers", got.Headers)
 	}
 }
 

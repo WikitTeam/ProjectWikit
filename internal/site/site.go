@@ -46,7 +46,7 @@ var (
 func Decide(s Site, rawHost string, u *url.URL) Decision {
 	// A host arrives however the visitor typed it, while the two columns hold
 	// one spelling each.
-	onMediaHost := strings.EqualFold(StripPort(rawHost), s.MediaDomain)
+	onMediaHost := strings.EqualFold(rawHost, s.MediaDomain) || strings.EqualFold(StripPort(rawHost), s.MediaDomain)
 	wantsMedia := IsMediaPath(u.Path)
 
 	if s.MediaDomain != "" && s.MediaDomain != s.Domain {
@@ -75,10 +75,14 @@ func IsMediaPath(path string) bool {
 
 func LookupHosts(rawHost, serverPort string) []string {
 	var hosts []string
-	if serverPort != "" && !strings.Contains(rawHost, ":") {
+	bare := StripPort(rawHost)
+	switch {
+	case bare != strings.Trim(rawHost, "[]"):
+		hosts = append(hosts, rawHost)
+	case serverPort != "":
 		hosts = append(hosts, rawHost+":"+serverPort)
 	}
-	return append(hosts, StripPort(rawHost))
+	return append(hosts, bare)
 }
 
 func StripPort(rawHost string) string {
