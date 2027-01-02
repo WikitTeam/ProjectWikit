@@ -82,6 +82,7 @@ const ForumPostEditor: React.FC<Props> = ({
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<Monaco | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const changed = useRef(false)
   const toolbarTarget = () =>
     useAdvancedEditor ? monacoTarget(editorRef.current, monacoRef.current) : textareaTarget(textareaRef.current, onSourceChange)
 
@@ -98,7 +99,7 @@ const ForumPostEditor: React.FC<Props> = ({
   }
 
   const handleRefresh = useConstCallback(e => {
-    if (!saving) {
+    if (!saving && changed.current) {
       e.preventDefault()
       e.returnValue = ''
     }
@@ -215,6 +216,7 @@ const ForumPostEditor: React.FC<Props> = ({
         setSavingSuccess(false)
         setSource('')
         setName(initialTitle ?? '')
+        changed.current = false
       } catch (e) {
         setLoading(false)
         setFatalError(false)
@@ -253,6 +255,7 @@ const ForumPostEditor: React.FC<Props> = ({
 
   const onInputChange = useConstCallback(e => {
     const { name, value } = e.target
+    changed.current = true
     if (name === 'name') {
       setName(value)
     } else if (name === 'description') {
@@ -261,6 +264,7 @@ const ForumPostEditor: React.FC<Props> = ({
   })
 
   const onSourceChange = useConstCallback((value: string) => {
+    changed.current = true
     setSource(value || '')
   })
 
