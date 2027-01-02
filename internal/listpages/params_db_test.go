@@ -41,6 +41,7 @@ func paramCases() []paramCase {
 		on("this-range", map[string]string{"range": "."}),
 		on("full-name", map[string]string{"fullname": "nav:side"}),
 		on("full-name-missing", map[string]string{"fullname": "no-such-page"}),
+		on("full-name-with-filters", map[string]string{"fullname": "nav:side", "category": "nav", "name": "top"}),
 		on("hidden-pages", map[string]string{"pagetype": "hidden", "category": "*"}),
 		on("bogus-pagetype", map[string]string{"pagetype": "sideways", "category": "*"}),
 		on("name-prefix", map[string]string{"name": "NAV%", "category": "*"}),
@@ -250,7 +251,7 @@ func dumpQuery(q Query) string {
 
 	line("invalid", strconv.FormatBool(q.Invalid))
 	line("only", optionalID(q.HasOnly, articleID(q.Only)))
-	line("fullname", optional(q.HasFullName, q.FullName))
+	line("id", pointerID(f.ID != nil, f.ID))
 	line("pagetype", optional(f.PageType != "", f.PageType))
 	line("name", optional(f.HasName, f.Name))
 	line("nameprefix", optional(f.HasNamePrefix, f.NamePrefix))

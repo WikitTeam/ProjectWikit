@@ -1,6 +1,7 @@
 package listpages
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -182,10 +183,31 @@ func TestParseFullNameEqualsIsTheOwnPage(t *testing.T) {
 	}
 }
 
-func TestParseFullName(t *testing.T) {
+func TestParseFullNameNarrowsToThatPage(t *testing.T) {
 	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "main"})
-	if !q.HasFullName || q.FullName != "main" {
-		t.Errorf("Parse(fullname=main).FullName = %q, want %q", q.FullName, "main")
+	if q.Filter.ID == nil || *q.Filter.ID != 3 {
+		t.Errorf("Parse(fullname=main).Filter.ID = %v, want 3", q.Filter.ID)
+	}
+}
+
+func TestParseFullNameKeepsTheOtherFilters(t *testing.T) {
+	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "main", "name": "other"})
+	if !q.Filter.HasName || q.Filter.Name != "other" {
+		t.Errorf("Parse(fullname=main name=other).Filter.Name = %q, want %q", q.Filter.Name, "other")
+	}
+}
+
+func TestParseFullNameDefaultsToTheOwnCategory(t *testing.T) {
+	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "main"})
+	if !slices.Equal(q.Filter.Categories, []string{"scp"}) {
+		t.Errorf("Parse(fullname=main).Filter.Categories = %v, want [scp]", q.Filter.Categories)
+	}
+}
+
+func TestParseFullNameThatDoesNotExist(t *testing.T) {
+	q := parse(t, newFakeSource(), article173(), nil, map[string]string{"fullname": "no-such-page"})
+	if !q.Invalid {
+		t.Error("Parse(fullname=no-such-page).Invalid = false, want true")
 	}
 }
 

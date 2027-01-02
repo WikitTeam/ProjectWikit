@@ -68,6 +68,17 @@
     "path": null
   },
   {
+    "name": "full-name-with-filters",
+    "page": "main",
+    "viewer": "",
+    "params": {
+      "category": "nav",
+      "fullname": "nav:side",
+      "name": "top"
+    },
+    "path": null
+  },
+  {
     "name": "hidden-pages",
     "page": "main",
     "viewer": "",

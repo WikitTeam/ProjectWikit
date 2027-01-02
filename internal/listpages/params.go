@@ -34,10 +34,8 @@ type Source interface {
 type Query struct {
 	Invalid bool
 
-	Only        *db.Article
-	HasOnly     bool
-	FullName    string
-	HasFullName bool
+	Only    *db.Article
+	HasOnly bool
 
 	Filter  db.ListFilter
 	HasSort bool
@@ -92,6 +90,7 @@ func Parse(src Source, article *db.Article, viewer *db.User, zone *time.Location
 	if p.parseSinglePage() {
 		return p.out, p.err
 	}
+	p.parseFullName()
 	p.parseRange()
 	p.parseType()
 	p.parseName()
@@ -133,11 +132,24 @@ func (p *parser) parseSinglePage() bool {
 		}
 		return true
 	}
-	if full := p.get("fullname"); full != "" {
-		p.out.FullName, p.out.HasFullName = full, true
-		return true
-	}
 	return false
+}
+
+func (p *parser) parseFullName() {
+	full := p.get("fullname")
+	if full == "" {
+		return
+	}
+	found, err := p.src.ArticleByRef(strings.ToLower(full))
+	if errors.Is(err, db.ErrNotFound) {
+		p.invalid()
+		return
+	}
+	if err != nil {
+		p.fail(err)
+		return
+	}
+	p.out.Filter.ID = &found.ID
 }
 
 func (p *parser) parseRange() {

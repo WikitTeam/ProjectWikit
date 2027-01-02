@@ -115,17 +115,6 @@ func TestRunOfASinglePageInAHiddenCategory(t *testing.T) {
 	}
 }
 
-func TestRunOfAFullNameThatDoesNotExist(t *testing.T) {
-	src := newFakeSource()
-	got, err := Run(src, Query{HasFullName: true, FullName: "no-such-page"}, nil, true)
-	if err != nil {
-		t.Fatalf("Run() err = %v, want nil", err)
-	}
-	if len(got.Pages) != 0 || got.Total != 0 {
-		t.Errorf("Run(fullname) = %+v, want nothing", got)
-	}
-}
-
 func TestRunPassesTheHiddenCategoriesToTheFilter(t *testing.T) {
 	src := newFakeSource()
 	src.hidden = []string{"admin"}

@@ -1,7 +1,6 @@
 package listpages
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
@@ -41,19 +40,6 @@ func Run(src Source, q Query, viewer *db.User, paginate bool) (Result, error) {
 			return empty, nil
 		}
 		return Result{Pages: []db.Article{*q.Only}, Page: 1, TotalPages: 1, Total: 1, Matched: 1}, nil
-	}
-	if q.HasFullName {
-		found, err := src.ArticleByRef(strings.ToLower(q.FullName))
-		if errors.Is(err, db.ErrNotFound) {
-			return empty, nil
-		}
-		if err != nil {
-			return Result{}, err
-		}
-		if containsFold(hidden, found.Category) {
-			return empty, nil
-		}
-		return Result{Pages: []db.Article{*found}, Page: 1, TotalPages: 1, Total: 1, Matched: 1}, nil
 	}
 
 	filter := q.Filter

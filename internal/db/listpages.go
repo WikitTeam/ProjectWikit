@@ -77,6 +77,7 @@ type ListFilter struct {
 	AbsentTags   []int64
 	ExactTags    []int64
 
+	ID    *int64
 	NotID *int64
 
 	Categories    []string
@@ -197,6 +198,9 @@ func (f ListFilter) build(b *listBuilder) string {
 		b.where = append(b.where, "NOT EXISTS (SELECT 1 FROM web_article_tags t WHERE t.article_id = a.id)")
 	}
 	f.buildTags(b)
+	if f.ID != nil {
+		b.where = append(b.where, "a.id = "+b.arg(*f.ID))
+	}
 	if f.NotID != nil {
 		b.where = append(b.where, "a.id <> "+b.arg(*f.NotID))
 	}
